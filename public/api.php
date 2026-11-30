@@ -1054,8 +1054,11 @@ try {
         $st->execute([$examId]);
         if ((int)$st->fetchColumn() > 0) { $pdo->rollBack(); jsonOut(['error' => 'Masih ada pengerjaan tersimpan. Selesaikan atau reset draft paket sebelum edit soal.'], 409); }
         freezeExamAttempts($pdo, $examId);
-        $up = $pdo->prepare('UPDATE questions SET question_text = ?, options_json = ?, correct_key = ?, explanation = ? WHERE id = ? AND exam_id = ?');
-        $up->execute([$qText, json_encode($cleanOpts, JSON_UNESCAPED_UNICODE), $correct, trim((string)($b['explanation'] ?? '')), $id, $examId]);
+        $qVis = array_key_exists('question_visual', $b)
+            ? sanitizeVisual((string)$b['question_visual'])
+            : (string)$old['question_visual'];
+        $up = $pdo->prepare('UPDATE questions SET question_text = ?, question_visual = ?, options_json = ?, correct_key = ?, explanation = ? WHERE id = ? AND exam_id = ?');
+        $up->execute([$qText, $qVis, json_encode($cleanOpts, JSON_UNESCAPED_UNICODE), $correct, trim((string)($b['explanation'] ?? '')), $id, $examId]);
         $pdo->commit();
         $keyNote = strtoupper((string)$old['correct_key']) === $correct ? "Kunci: {$correct}" : "Kunci: {$old['correct_key']} → {$correct}";
         logActivity($pdo, 'parent_edit_question', (string)($meta['child_name'] ?? ''), (string)($meta['subject'] ?? ''), (string)($meta['title'] ?? "Exam #{$examId}"), "Edit soal #{$old['number']} ({$keyNote})");
@@ -1212,6 +1215,7 @@ try {
         if (!move_uploaded_file($f['tmp_name'], $uploadDir . '/' . $fname)) {
             jsonOut(['error' => 'Gagal menyimpan file gambar'], 500);
         }
+        logActivity($pdo, 'parent_upload_image', 'Orang Tua', '', 'Upload Gambar Soal', 'assets/uploads/' . $fname);
         jsonOut(['url' => 'assets/uploads/' . $fname]);
     }
 

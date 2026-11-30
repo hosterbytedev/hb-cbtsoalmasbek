@@ -9,6 +9,20 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.1.0] - 2026-11-30
+
+### Ditambahkan
+- **Mode Input Soal Manual (+ Gambar / SVG) pada Tab `➕ Tambah`**:
+  - Menambahkan sub-tab **`✍️ Input Manual (+ Gambar)`** berdampingan dengan *Smart Paste* dan *Mode JSON* untuk membuat paket soal baru satu per satu langsung dari UI.
+  - Mendukung unggah foto/gambar soal (`PNG/JPG/WEBP/GIF`, maks. 3 MB via `parent_upload_image`) atau tempel URL gambar / kode ilustrasi inline **`<svg>...</svg>`** (dengan *live preview*), 2–6 pilihan jawaban (`A–F`), kunci jawaban, dan pembahasan opsional.
+  - Mode JSON dan *live preview* kini ikut mendukung & menampilkan `question_visual`.
+- **Upload, Edit & Hapus Visual pada Bank Soal Per Biji (`parent_edit_question`, `openQuestionBankModal`)**:
+  - Orang tua kini bisa mengunggah gambar baru, mengganti URL/`<svg>`, atau menghapus visual langsung saat menambah maupun mengedit soal per biji.
+  - Aksi unggah gambar (`parent_upload_image`) kini ikut tercatat di **Log Aktivitas**.
+
+### Diperbarui
+- **Penyeragaman Label UI `"Paket Soal"`**: Mengubah seluruh label UI `"Paket"` menjadi **`"Paket Soal"`** secara konsisten di halaman beranda anak, detail kelas/ujian, rekap, dan panel Orang Tua (`+ Paket Soal`, tab `Paket Soal`, modal editor).
+
 ## [v1.0.1] - 2026-11-30
 
 ### Diperbarui

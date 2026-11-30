@@ -1,6 +1,6 @@
 # 🚀 HB CBT Soal Masbek (CBT-3R) — Aplikasi Latihan Soal Anak Ala Duolingo
 
-[![Version](https://img.shields.io/badge/version-v1.0.1-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
+[![Version](https://img.shields.io/badge/version-v1.1.0-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4.svg)](https://www.php.net/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite3-003B57.svg)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -34,8 +34,8 @@ Aplikasi **Computer Based Test (CBT)** sederhana, ringan, responsif di HP/laptop
 - **🕵️ Log Aktivitas Lengkap:** Merekam aktivitas anak (`open_child`, `start_exam`, `resume_exam`, `finish_exam`) maupun seluruh aksi Orang Tua (`login`, `gagal PIN`, `lihat/tambah/edit/hapus soal`, `buat paket/kelas`, `reset skor`, `ubah suara/PIN`) lengkap dengan waktu WIB, IP, dan perangkat.
 - **📚 Bank Soal Compact & CRUD Per Biji:**
   - Tampilan compact nyaman di HP & laptop (sticky search bar, grid 2 kolom di desktop & 1 kolom di HP).
-  - Bisa **Lihat Full Soal**, **➕ Tambah Soal**, **✏️ Edit Soal**, dan **🗑️ Hapus Soal per biji** (2–6 opsi `A–F`, auto *renumbering* `1..N`), plus **Reset Skor per Paket** tanpa menghapus soal.
-- **➕ Tambah Paket Mudah (Smart Paste + Prompt AI 1-Klik):** Generator prompt AI bawaan (buat soal baru atau ekstrak dari foto buku/LKS), parser Smart Paste teks/WA/JSON, dan *live preview* sebelum simpan.
+  - Bisa **Lihat Full Soal**, **➕ Tambah Soal**, **✏️ Edit Soal**, dan **🗑️ Hapus Soal per biji** (2–6 opsi `A–F`, auto *renumbering* `1..N`), lengkap dengan **upload gambar (`PNG/JPG/WEBP/GIF`)** maupun **ilustrasi inline `<svg>`**, plus **Reset Skor per Paket Soal** tanpa menghapus soal.
+- **➕ Tambah Paket Soal Mudah (`Smart Paste` + `Input Manual (+ Gambar)` + `Mode JSON`):** Generator prompt AI bawaan (buat soal baru atau ekstrak dari foto buku/LKS), mode input manual kartu per soal lengkap dengan upload gambar/`<svg>` + *live preview* sebelum simpan.
 - **⚙️ Pengaturan:** Kontrol suara anak (default **OFF**) & ganti PIN Orang Tua (default: `2026`).
 
 ---
@@ -54,8 +54,8 @@ Aplikasi **Computer Based Test (CBT)** sederhana, ringan, responsif di HP/laptop
    │
    └──► (Orang Tua — Klik tombol "👨‍👩‍👧‍👦 Orang Tua")
            1. Masukkan PIN (default: 2026 — segera ganti di menu ☰ → ⚙️ Pengaturan & PIN)
-           2. Tab ➕ Tambah → Buat paket soal baru (Smart Paste teks/WA/AI atau JSON)
-           3. Tab 📚 Paket  → Lihat soal compact, tambah/edit/hapus per biji, atau Reset Skor
+           2. Tab ➕ Tambah → Buat paket soal baru (Smart Paste teks/WA/AI, Input Manual + Gambar/SVG, atau JSON)
+           3. Tab 📚 Paket Soal → Lihat soal compact, tambah/edit/hapus per biji (+ gambar), atau Reset Skor
            4. Tab 🔴 Live   → Pantau pengerjaan anak secara real-time (refresh 5 detik)
            5. Tab 📊 Nilai  → Lihat rekap nilai & detail jawaban salah anak
            6. Tab 🕵️ Log   → Audit seluruh aktivitas anak & orang tua
