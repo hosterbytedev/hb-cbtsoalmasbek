@@ -1,0 +1,27 @@
+# Database SQLite & app secret (auto-generated at runtime)
+public/storage/*.sqlite
+public/storage/*.sqlite-wal
+public/storage/*.sqlite-shm
+public/storage/.secret
+
+# Uploaded media files (keep directory & .htaccess)
+public/assets/uploads/*
+!public/assets/uploads/.htaccess
+!public/assets/uploads/.gitkeep
+
+# Private/internal planning & personal family data scripts
+PRD.md
+scripts/seed_all.py
+scripts/add_rere_paket4.py
+scripts/add_rere_latihan_harian.py
+scripts/add_rere_latihan_bab6_10.py
+scripts/classify_rizal_levels.py
+.env
+*.log
+*.bak
+
+# OS & Python artifacts
+.DS_Store
+Thumbs.db
+__pycache__/
+*.pyc

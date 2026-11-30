@@ -1,0 +1,27 @@
+<?php
+declare(strict_types=1);
+$v = '20261130-07';
+?><!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#58CC02">
+  <title>CBT 3R — Latihan Seru Rizal, Rara &amp; Rere</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Naskh+Arabic:wght@500;700&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/style.css?v=<?= $v ?>">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <div class="loading-screen">
+      <div class="spinner"></div>
+      <p>Memuat CBT 3R...</p>
+    </div>
+  </div>
+  <div id="confetti-layer" class="confetti-layer" aria-hidden="true"></div>
+  <div id="modal-root"></div>
+  <script src="assets/app.js?v=<?= $v ?>"></script>
+</body>
+</html>
