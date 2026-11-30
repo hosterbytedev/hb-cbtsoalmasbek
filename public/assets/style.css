@@ -2292,6 +2292,43 @@ table.data-table th {
 .qb-vis-input { margin-top:6px; font-family:monospace; font-size:12px !important; }
 .manual-q-list { display:grid; gap:10px; margin-top:6px; }
 .manual-q-card { border-color:#bae6fd; background:#fafdff; }
+
+/* ==========================================================================
+   Jenjang Grouping & Anak Management Styles
+   ========================================================================== */
+.hero-top-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; }
+.hero-btn-wrap { display: flex; align-items: center; }
+.jenjang-section { margin-bottom: 28px; }
+.jenjang-section-header { margin-bottom: 12px; padding-bottom: 6px; border-bottom: 2px dashed #E2E8F0; }
+.jenjang-title-group { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; }
+.jenjang-icon { font-size: 22px; }
+.jenjang-name { margin: 0; font-size: clamp(18px, 4vw, 22px); font-weight: 900; color: var(--text-dark); }
+.jenjang-badge { display: inline-flex; align-items: center; padding: 3px 9px; border-radius: 8px; background: #EBF8FF; color: #0284C7; font-size: 12px; font-weight: 800; }
+.jenjang-meta { font-size: 13px; font-weight: 700; color: var(--text-muted); }
+
+/* Parent Child Tab */
+.parent-child-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
+.parent-child-header h2 { margin: 0 0 4px; font-size: 20px; font-weight: 900; }
+.parent-child-header p { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-muted); }
+.parent-child-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.parent-child-card { padding: 16px; border-radius: 16px; }
+.parent-child-card-top { display: flex; align-items: flex-start; gap: 12px; }
+.parent-child-avatar { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
+.parent-child-info { flex: 1; min-width: 0; }
+.parent-child-name-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; margin-bottom: 2px; }
+.parent-child-name { font-size: 18px; font-weight: 900; }
+.parent-child-fullname { font-size: 13px; font-weight: 700; color: var(--text-dark); }
+.parent-child-school { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-top: 2px; }
+
+/* Emoji Picker & Color Picker */
+.emoji-picker-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+.emoji-picker-btn { width: 42px; height: 42px; border-radius: 12px; border: 2px solid #E2E8F0; background: #FFF; font-size: 22px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.1s, border-color 0.1s; }
+.emoji-picker-btn:hover { transform: scale(1.08); border-color: var(--duo-blue); }
+.emoji-picker-btn.selected { border-color: var(--duo-blue); background: #EBF8FF; box-shadow: 0 0 0 2px var(--duo-blue-dark); }
+.color-picker-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+.color-picker-btn { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer; transition: transform 0.1s; }
+.color-picker-btn:hover { transform: scale(1.12); }
+.color-picker-btn.selected { transform: scale(1.15); box-shadow: 0 0 0 3px var(--duo-green-dark); }
 @media (max-width: 640px) {
   .question-bank-modal { padding:0 12px 14px !important; }
   .question-bank-options,.qb-form-opts,.qb-form-foot { grid-template-columns:1fr; }
@@ -2304,7 +2341,7 @@ table.data-table th {
   .parent-panel .parent-main-tab { font-size: 14px; }
   .parent-panel .parent-main-tab span { display: block; margin: -2px 0 0; font-size: 11px; }
   .parent-panel .parent-main-tab .parent-live-dot { display: inline-block; margin-top: 2px; }
-  .parent-panel .parent-child-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .parent-panel .parent-child-tabs { display: flex; overflow-x: auto; flex-wrap: wrap; gap: 6px; }
   .parent-panel .parent-child-tabs .filter-pill { padding: 7px 2px; font-size: 12px; }
 }
 @media (max-width: 360px) {

@@ -24,6 +24,9 @@
     liveCountdown: 5,
     parentTab: 'attempts',
     parentChildFilter: 'ALL',
+    activeChild: (() => {
+      try { return JSON.parse(sessionStorage.getItem('cbt3r_active_child') || 'null'); } catch(e) { return null; }
+    })(),
   };
 
   // ---------- Audio (Web Audio API Chimes, Zero External Assets) ----------
@@ -331,40 +334,118 @@
     `;
   }
 
-  // ---------- 1. HOME SCREEN (Choose Child — Zero Login) ----------
+  // ---------- 1. HOME SCREEN (Choose Child — Zero Login, Grouped by Jenjang) ----------
   async function renderHome() {
     appEl.innerHTML = `${renderTopbar(false)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat profil anak...</p></div></div>`;
     try {
       const homeData = await apiGet('home');
-      const { children } = homeData;
+      const { children, grades = [] } = homeData;
       state.soundAllowed = !!homeData.sound_enabled;
+
+      // Group children per jenjang/grade
+      const gradeMap = new Map();
+      grades.forEach(g => {
+        gradeMap.set(Number(g.id), {
+          id: Number(g.id),
+          name: g.name,
+          academic_year: g.academic_year || 'TP 2026/2027',
+          exam_count: Number(g.exam_count || 0),
+          children: []
+        });
+      });
+
+      const unassigned = [];
+      children.forEach(c => {
+        const gid = Number(c.grade_id);
+        if (gid && gradeMap.has(gid)) {
+          gradeMap.get(gid).children.push(c);
+        } else {
+          let found = false;
+          for (const g of gradeMap.values()) {
+            if (g.name.toLowerCase() === (c.active_grade_label || '').toLowerCase()) {
+              g.children.push(c);
+              found = true;
+              break;
+            }
+          }
+          if (!found) unassigned.push(c);
+        }
+      });
+
+      const sections = [];
+      for (const g of gradeMap.values()) {
+        if (g.children.length > 0) {
+          sections.push(g);
+        }
+      }
+      if (unassigned.length > 0) {
+        sections.push({
+          id: 0,
+          name: 'Lainnya',
+          academic_year: '',
+          exam_count: 0,
+          children: unassigned
+        });
+      }
+
+      const renderCard = (c) => `
+        <div class="child-card" onclick="window.__cbt.pickChild('${esc(c.slug)}')">
+          <div class="child-card-banner" style="background:${esc(c.theme_color)}"></div>
+          <div class="child-avatar" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
+            ${esc(c.avatar_emoji)}
+          </div>
+          <h2 class="child-name">${esc(c.name)}</h2>
+          <div class="child-grade-pill" style="background:${esc(c.theme_color)}">${esc(c.active_grade_label || c.grade_name || '')}</div>
+          <p class="child-school">${esc(c.school)}</p>
+          <div class="child-mini-stats">
+            <span class="stat-chip" title="${c.exam_count} Paket Soal">📚 <span>${c.exam_count}</span><span class="stat-lbl"> Paket Soal</span></span>
+            <span class="stat-chip" title="${c.total_stars} Bintang">⭐ <span>${c.total_stars}</span></span>
+            <span class="stat-chip" title="${c.attempts_count} Kali Latihan">✅ <span>${c.attempts_count}</span><span class="stat-lbl">x</span></span>
+          </div>
+        </div>
+      `;
+
       appEl.innerHTML = `
         ${renderTopbar(false)}
         <main class="container home-screen">
           <div class="hero-box">
-            <h1>Halo! Siapa yang mau latihan hari ini? ✨</h1>
-            <p>Pilih namamu langsung, tanpa perlu login!</p>
+            <div class="hero-top-row">
+              <div>
+                <h1>Halo! Siapa yang mau latihan hari ini? ✨</h1>
+                <p>Pilih namamu langsung per jenjang kelas, tanpa perlu login!</p>
+              </div>
+              <div class="hero-btn-wrap">
+                <button class="btn btn-blue btn-sm" id="btn-quick-add-child" style="white-space:nowrap;">➕ Tambah Anak</button>
+              </div>
+            </div>
           </div>
-          <div class="children-grid">
-            ${children.map(c => `
-              <div class="child-card" onclick="window.__cbt.pickChild('${esc(c.slug)}')">
-                <div class="child-card-banner" style="background:${esc(c.theme_color)}"></div>
-                <div class="child-avatar" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
-                  ${esc(c.avatar_emoji)}
-                </div>
-                <h2 class="child-name">${esc(c.name)}</h2>
-                <div class="child-grade-pill" style="background:${esc(c.theme_color)}">${esc(c.active_grade_label)}</div>
-                <p class="child-school">${esc(c.school)}</p>
-                <div class="child-mini-stats">
-                  <span class="stat-chip" title="${c.exam_count} Paket Soal">📚 <span>${c.exam_count}</span><span class="stat-lbl"> Paket Soal</span></span>
-                  <span class="stat-chip" title="${c.total_stars} Bintang">⭐ <span>${c.total_stars}</span></span>
-                  <span class="stat-chip" title="${c.attempts_count} Kali Latihan">✅ <span>${c.attempts_count}</span><span class="stat-lbl">x</span></span>
+
+          ${sections.length ? sections.map(sec => `
+            <div class="jenjang-section">
+              <div class="jenjang-section-header">
+                <div class="jenjang-title-group">
+                  <span class="jenjang-icon">🏫</span>
+                  <h2 class="jenjang-name">${esc(sec.name)}</h2>
+                  ${sec.academic_year ? `<span class="jenjang-badge">${esc(sec.academic_year)}</span>` : ''}
+                  <span class="jenjang-meta">${sec.exam_count} Paket Soal Siap Dikerjakan</span>
                 </div>
               </div>
-            `).join('')}
-          </div>
+              <div class="children-grid">
+                ${sec.children.map(renderCard).join('')}
+              </div>
+            </div>
+          `).join('') : `
+            <div class="children-grid">
+              ${children.map(renderCard).join('')}
+            </div>
+          `}
         </main>
       `;
+
+      const addBtn = document.getElementById('btn-quick-add-child');
+      if (addBtn) {
+        addBtn.onclick = () => window.__cbt.openAddChild();
+      }
     } catch (e) {
       renderError(e.message);
     }
@@ -375,6 +456,8 @@
     appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat kelas...</p></div></div>`;
     try {
       const { child, grades, stats, recent_attempts } = await apiGet('child', { slug });
+      state.activeChild = child;
+      sessionStorage.setItem('cbt3r_active_child', JSON.stringify(child));
       appEl.innerHTML = `
         ${renderTopbar(true)}
         <main class="container ${Number(child.is_tk) ? 'tk-mode' : ''}">
@@ -450,7 +533,23 @@
   async function renderGrade(gradeId) {
     appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat paket soal...</p></div></div>`;
     try {
-      const { grade, exams } = await apiGet('grade_exams', { grade_id: gradeId });
+      if (!state.activeChild) {
+        try { state.activeChild = JSON.parse(sessionStorage.getItem('cbt3r_active_child') || 'null'); } catch(e){}
+      }
+      const childParams = state.activeChild ? { child_id: state.activeChild.id, child_slug: state.activeChild.slug } : {};
+      const { grade, child, exams } = await apiGet('grade_exams', { grade_id: gradeId, ...childParams });
+      const currentChild = child || state.activeChild || {
+        name: grade.child_name || 'Anak',
+        slug: grade.child_slug || '',
+        avatar_emoji: grade.avatar_emoji || '🌟',
+        theme_color: grade.theme_color || '#1CB0F6',
+        theme_dark: grade.theme_dark || '#1899D6',
+        is_tk: grade.is_tk || 0,
+      };
+      if (child) {
+        state.activeChild = child;
+        sessionStorage.setItem('cbt3r_active_child', JSON.stringify(child));
+      }
       const categories = ['ALL', ...Array.from(new Set(exams.map(e => e.category)))];
       if (!categories.includes(state.categoryFilter)) state.categoryFilter = 'ALL';
 
@@ -581,22 +680,22 @@
 
       appEl.innerHTML = `
         ${renderTopbar(true)}
-        <main class="container ${Number(grade.is_tk) ? 'tk-mode' : ''}">
+        <main class="container ${Number(currentChild.is_tk) ? 'tk-mode' : ''}">
           <div class="back-row">
-            <button class="btn btn-ghost btn-sm" onclick="window.__cbt.go('#/child/${esc(grade.child_slug)}')">⬅️ Kembali ke ${esc(grade.child_name)}</button>
+            <button class="btn btn-ghost btn-sm" onclick="window.__cbt.go('#/child/${esc(currentChild.slug)}')">⬅️ Kembali ke ${esc(currentChild.name)}</button>
           </div>
 
-          <div class="profile-banner" style="background:${esc(grade.theme_color)}; border-bottom-color:${esc(grade.theme_dark)}">
-            <div class="profile-banner-emoji">${esc(grade.avatar_emoji)}</div>
+          <div class="profile-banner" style="background:${esc(currentChild.theme_color)}; border-bottom-color:${esc(currentChild.theme_dark)}">
+            <div class="profile-banner-emoji">${esc(currentChild.avatar_emoji)}</div>
             <div>
-              <h2>${esc(grade.child_name)} — ${esc(grade.name)}</h2>
+              <h2>${esc(currentChild.name)} — ${esc(grade.name)}</h2>
               <p>${esc(grade.academic_year)} • ${exams.length} Paket Soal Tersedia</p>
             </div>
           </div>
 
           <div class="grade-progress-box">
             <div class="grade-progress-top">
-              <span>🎯 Progres ${esc(grade.child_name)}: ${completedCount} dari ${exams.length} paket soal selesai</span>
+              <span>🎯 Progres ${esc(currentChild.name)}: ${completedCount} dari ${exams.length} paket soal selesai</span>
               <span style="color:var(--duo-green-dark);">${pctDone}%</span>
             </div>
             <div class="progress-track" style="height:14px;">
@@ -639,10 +738,18 @@
   async function renderExamIntro(examId) {
     appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Menyiapkan soal...</p></div></div>`;
     try {
-      const data = await apiGet('exam', { exam_id: examId });
-      const { exam, questions, history } = data;
+      if (!state.activeChild) {
+        try { state.activeChild = JSON.parse(sessionStorage.getItem('cbt3r_active_child') || 'null'); } catch(e){}
+      }
+      const childParams = state.activeChild ? { child_id: state.activeChild.id, child_slug: state.activeChild.slug } : {};
+      const data = await apiGet('exam', { exam_id: examId, ...childParams });
+      const { exam, child, questions, history } = data;
       state.soundAllowed = !!data.sound_enabled;
       let draft = data.draft || null;
+      if (child) {
+        state.activeChild = child;
+        sessionStorage.setItem('cbt3r_active_child', JSON.stringify(child));
+      }
       const isTk = Number(exam.is_tk) === 1;
       let selectedMode = exam.default_mode || (isTk ? 'practice' : 'cbt');
       let shuffleQ = true;
@@ -738,7 +845,10 @@
         if (btnDiscard) {
           btnDiscard.onclick = async () => {
             if (!confirm('Hapus progres latihan sebelumnya dan mulai dari awal?')) return;
-            await apiPost('delete_draft', { exam_id: exam.id });
+            await apiPost('delete_draft', {
+              exam_id: exam.id,
+              child_id: state.activeChild ? state.activeChild.id : exam.child_id
+            });
             draft = null;
             draw();
           };
@@ -768,8 +878,12 @@
 
   // ---------- 5. DUOLINGO QUIZ PLAYER ----------
   function buildDraftPayload(qz, liveStatus = 'active') {
+    const childId = state.activeChild ? state.activeChild.id : (qz.exam.child_id || null);
+    const childSlug = state.activeChild ? state.activeChild.slug : (qz.exam.child_slug || null);
     return {
       exam_id: qz.exam.id,
+      child_id: childId,
+      child_slug: childSlug,
       mode: qz.mode,
       difficulty_filter: qz.difficultyFilter || 'all',
       current_index: qz.index,
@@ -1125,11 +1239,14 @@
     qz.submitting = true;
     stopTimer();
     const duration = Math.floor((Date.now() - qz.startedAt) / 1000);
-    appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Menghitung nilai ${esc(qz.exam.child_name)}...</p></div></div>`;
+    const childName = (state.activeChild ? state.activeChild.name : qz.exam.child_name) || 'Anak';
+    appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Menghitung nilai ${esc(childName)}...</p></div></div>`;
 
     try {
       const res = await apiPost('submit', {
         exam_id: qz.exam.id,
+        child_id: state.activeChild ? state.activeChild.id : qz.exam.child_id,
+        child_slug: state.activeChild ? state.activeChild.slug : qz.exam.child_slug,
         mode: qz.mode,
         difficulty_filter: qz.difficultyFilter || 'all',
         duration_seconds: duration,
@@ -1250,9 +1367,13 @@
   }
 
   // ---------- 7. PARENT MODE (PIN-Protected) ----------
-  function openParentModal() {
+  function openParentModal(onSuccess = null) {
     if (state.parentToken) {
-      navigate('#/parent');
+      if (typeof onSuccess === 'function') {
+        onSuccess();
+      } else {
+        navigate('#/parent');
+      }
       return;
     }
     modalRoot.innerHTML = `
@@ -1284,7 +1405,11 @@
         state.parentToken = res.token;
         sessionStorage.setItem('cbt3r_parent_token', res.token);
         close();
-        navigate('#/parent');
+        if (typeof onSuccess === 'function') {
+          onSuccess();
+        } else {
+          navigate('#/parent');
+        }
       } catch (e) {
         document.getElementById('pin-err').textContent = e.message;
       }
@@ -1311,14 +1436,16 @@
           <div class="parent-intro">
             <div>
               <p class="parent-eyebrow">Mode orang tua</p>
-              <h1>Aktivitas belajar 3R</h1>
-              <p class="parent-subtitle">Nilai dan latihan Rizal, Rara, dan Rere.</p>
+              <h1>Aktivitas belajar</h1>
+              <p class="parent-subtitle">Nilai, latihan, dan profil anak per jenjang.</p>
             </div>
             <div class="parent-intro-actions">
+              <button class="btn btn-blue btn-sm" id="btn-parent-add-child-top">➕ Anak</button>
               <button class="btn btn-green btn-sm parent-add" data-ptab="create">＋ Paket Soal</button>
               <details class="parent-tools">
                 <summary aria-label="Menu lainnya">☰</summary>
                 <div class="parent-tools-list">
+                  <button data-ptab="children">👦 Kelola Anak</button>
                   <button data-ptab="guide">📖 Panduan</button>
                   <button data-ptab="settings">⚙️ Pengaturan &amp; PIN</button>
                   <button id="btn-parent-logout">🔒 Keluar dari mode orang tua</button>
@@ -1331,13 +1458,14 @@
             <button class="parent-main-tab ${state.parentTab === 'attempts' ? 'active' : ''}" data-ptab="attempts">Nilai <span>${attempts.length}</span></button>
             <button class="parent-main-tab ${state.parentTab === 'exams' ? 'active' : ''}" data-ptab="exams">Paket Soal <span>${exams.length}</span></button>
             <button class="parent-main-tab ${state.parentTab === 'live' ? 'active' : ''}" data-ptab="live">Live <span class="parent-live-dot" aria-hidden="true"></span></button>
+            <button class="parent-main-tab ${state.parentTab === 'children' ? 'active' : ''}" data-ptab="children">Anak <span>${children.length}</span></button>
             <button class="parent-main-tab ${state.parentTab === 'logs' ? 'active' : ''}" data-ptab="logs">Log <span>${logs.length}</span></button>
           </nav>
 
-          ${['attempts', 'logs', 'exams'].includes(state.parentTab) ? `
+          ${['attempts', 'logs', 'exams', 'children'].includes(state.parentTab) ? `
             <div class="search-bar">
               <span class="search-icon">🔍</span>
-              <input type="search" id="parent-search-input" placeholder="${state.parentTab === 'logs' ? 'Cari anak, aktivitas, atau IP' : 'Cari anak, mapel, atau judul latihan'}" value="${esc(state.parentSearch)}" autocomplete="off" aria-label="Cari data panel orang tua">
+              <input type="search" id="parent-search-input" placeholder="${state.parentTab === 'children' ? 'Cari nama anak, sekolah, atau jenjang' : (state.parentTab === 'logs' ? 'Cari anak, aktivitas, atau IP' : 'Cari anak, mapel, atau judul latihan')}" value="${esc(state.parentSearch)}" autocomplete="off" aria-label="Cari data panel orang tua">
               <button type="button" class="search-clear" id="parent-search-clear" style="display:${state.parentSearch ? 'inline-flex' : 'none'};" title="Hapus pencarian">✕</button>
             </div>
           ` : ''}
@@ -1351,6 +1479,11 @@
         sessionStorage.removeItem('cbt3r_parent_token');
         navigate('#/');
       };
+
+      const topAddChild = document.getElementById('btn-parent-add-child-top');
+      if (topAddChild) {
+        topAddChild.onclick = () => openChildModal(null, grades);
+      }
 
       appEl.querySelectorAll('[data-ptab]').forEach(btn => {
         btn.onclick = () => {
@@ -1712,9 +1845,92 @@
           };
         });
       }
+
+      if (state.parentTab === 'children') {
+        let filteredChildren = children;
+        if (pq) {
+          filteredChildren = children.filter(c =>
+            `${c.name} ${c.full_name} ${c.school} ${c.active_grade_label} ${c.grade_name}`.toLowerCase().includes(pq)
+          );
+        }
+
+        body.innerHTML = `
+          <div class="parent-child-header">
+            <div>
+              <h2>Profil Anak &amp; Jenjang Belajar</h2>
+              <p>Kelola anak dan hubungkan ke bank soal jenjang yang sudah ada.</p>
+            </div>
+            <button class="btn btn-green btn-sm" id="btn-parent-add-child">➕ Tambah Anak Baru</button>
+          </div>
+
+          ${filteredChildren.length ? `
+            <div class="parent-child-grid">
+              ${filteredChildren.map(c => `
+                <div class="p-card parent-child-card">
+                  <div class="parent-child-card-top">
+                    <div class="parent-child-avatar" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
+                      ${esc(c.avatar_emoji)}
+                    </div>
+                    <div class="parent-child-info">
+                      <div class="parent-child-name-row">
+                        <span class="parent-child-name">${esc(c.name)}</span>
+                        <span class="child-grade-pill" style="background:${esc(c.theme_color)};">${esc(c.grade_name || c.active_grade_label || 'Umum')}</span>
+                        ${Number(c.is_tk) ? '<span class="mode-badge" style="background:#FFF3BF;color:#8F6B00;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:800;">Mode TK</span>' : ''}
+                      </div>
+                      <div class="parent-child-fullname">${esc(c.full_name || c.name)}</div>
+                      <div class="parent-child-school">🏫 ${esc(c.school || 'Belum diisi')}</div>
+                    </div>
+                  </div>
+
+                  <div class="child-mini-stats" style="margin: 12px 0 10px;">
+                    <span class="stat-chip">📚 <strong>${c.exam_count || 0}</strong> Paket Soal</span>
+                    <span class="stat-chip">⭐ <strong>${c.total_stars || 0}</strong> Bintang</span>
+                    <span class="stat-chip">✅ <strong>${c.attempts_count || 0}</strong>x Latihan</span>
+                    <span class="stat-chip">🎯 Rata-rata <strong>${c.avg_score || 0}</strong></span>
+                  </div>
+
+                  <div class="p-card-actions" style="margin-top: 8px;">
+                    <button class="btn btn-blue btn-sm" onclick="window.__cbt.pickChild('${esc(c.slug)}')">👀 Buka Profil</button>
+                    <button class="btn btn-ghost btn-sm" data-edit-child="${c.id}">✏️ Edit</button>
+                    <button class="btn btn-red btn-sm" data-del-child="${c.id}" data-child-name="${esc(c.name)}">🗑️ Hapus</button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          ` : `
+            <div class="empty-box">
+              ${pq ? 'Tidak ada anak yang cocok dengan pencarian.' : 'Belum ada data anak. Klik tombol "➕ Tambah Anak Baru" di atas!'}
+            </div>
+          `}
+        `;
+
+        const btnAdd = document.getElementById('btn-parent-add-child');
+        if (btnAdd) btnAdd.onclick = () => openChildModal(null, grades);
+        body.querySelectorAll('[data-edit-child]').forEach(btn => {
+          btn.onclick = () => {
+            const cid = Number(btn.dataset.editChild);
+            const targetChild = children.find(c => Number(c.id) === cid);
+            if (targetChild) openChildModal(targetChild, grades);
+          };
+        });
+        body.querySelectorAll('[data-del-child]').forEach(btn => {
+          btn.onclick = async () => {
+            const cid = Number(btn.dataset.delChild);
+            const cname = btn.dataset.childName || 'anak ini';
+            if (!confirm(`Hapus profil "${cname}"?\n(Perhatian: Seluruh riwayat nilai dan draft latihan anak ini akan ikut terhapus. Paket soal jenjang tetap aman.)`)) return;
+            try {
+              await apiPost('parent_delete_child', { id: cid }, true);
+              alert(`Profil anak "${cname}" berhasil dihapus.`);
+              renderParentDashboard();
+            } catch (err) {
+              alert('Gagal menghapus anak: ' + err.message);
+            }
+          };
+        });
+      }
       }; // end renderSearchableParentTab
 
-      if (['attempts', 'logs', 'exams'].includes(state.parentTab)) {
+      if (['attempts', 'logs', 'exams', 'children'].includes(state.parentTab)) {
         renderSearchableParentTab();
         const pInput = document.getElementById('parent-search-input');
         const pClear = document.getElementById('parent-search-clear');
@@ -1967,9 +2183,9 @@ Ketentuan:
             </div>
             <div class="p-form-grid">
               <div class="form-group">
-                <label>Pilih Anak &amp; Kelas</label>
+                <label>Pilih Jenjang / Kelas Target</label>
                 <select class="select" id="new-grade-id">
-                  ${grades.map(g => `<option value="${g.id}">${esc(g.child_name)} — ${esc(g.name)} (${esc(g.academic_year)})</option>`).join('')}
+                  ${grades.map(g => `<option value="${g.id}">🎯 ${esc(g.name)} (${esc(g.academic_year || 'TP 2026/2027')})</option>`).join('')}
                 </select>
               </div>
               <div class="form-group">
@@ -2890,7 +3106,190 @@ Ketentuan:
     }
   }
 
-  async function openAttemptSnapshotModal(attemptId) {
+  function openChildModal(targetChild, grades) {
+    const isEdit = !!targetChild;
+    const emojis = ['🦁', '🦊', '🐰', '🐯', '🐼', '🐨', '🦄', '🚀', '🌟', '🎨', '⚽', '📚', '🦖', '🐬', '🐱', '🐶', '🐻', '🦉', '🐮', '🐸'];
+    const colors = [
+      { name: 'Hijau Dino', hex: '#58CC02' },
+      { name: 'Biru Ceria', hex: '#1CB0F6' },
+      { name: 'Kuning Bintang', hex: '#FFC800' },
+      { name: 'Oranye Senja', hex: '#FF9600' },
+      { name: 'Merah Berani', hex: '#FF4B4B' },
+      { name: 'Ungu Ajaib', hex: '#CE82FF' },
+      { name: 'Toska Samudra', hex: '#2B70C9' },
+      { name: 'Pink Manis', hex: '#FF66B2' },
+    ];
+
+    let selEmoji = targetChild ? (targetChild.avatar_emoji || '🦁') : '🦁';
+    let selColor = targetChild ? (targetChild.theme_color || '#58CC02') : '#58CC02';
+
+    const draw = () => {
+      modalRoot.innerHTML = `
+        <div class="modal-backdrop" id="child-modal-backdrop">
+          <div class="modal-box modal-md">
+            <div class="modal-header">
+              <h3>${isEdit ? '✏️ Edit Data Anak' : '➕ Tambah Profil Anak Baru'}</h3>
+              <button class="icon-btn" id="child-modal-close">✕</button>
+            </div>
+            <div style="background:#F7F9FC;border-radius:14px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--duo-gray-dark);line-height:1.4;">
+              ${isEdit
+                ? 'Perbarui identitas anak, jenjang kelas, atau tema visual profil.'
+                : 'Tambah anak baru ke jenjang kelas yang sudah ada. Anak ini otomatis dapat mengakses seluruh latihan dan bank soal pada jenjang tersebut tanpa perlu buat soal baru.'
+              }
+            </div>
+
+            <form id="child-form" onsubmit="return false;">
+              <div class="p-form-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+                <div class="form-group">
+                  <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Nama Panggilan <span style="color:var(--duo-red-dark);">*</span></label>
+                  <input class="input" id="c-name" required placeholder="Contoh: Royan / Rizal / Rara" value="${esc(targetChild ? targetChild.name : '')}" style="font-size:14px;padding:9px 12px;">
+                </div>
+                <div class="form-group">
+                  <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Pilih Jenjang / Kelas <span style="color:var(--duo-red-dark);">*</span></label>
+                  <select class="select" id="c-grade-id" required style="font-size:14px;padding:9px 12px;">
+                    ${(grades || []).map(g => {
+                      const isSel = targetChild ? (Number(targetChild.grade_id) === Number(g.id)) : false;
+                      return `<option value="${g.id}" ${isSel ? 'selected' : ''}>🎯 ${esc(g.name)} (${esc(g.academic_year || 'TP 2026/2027')})</option>`;
+                    }).join('')}
+                  </select>
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:10px;">
+                <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Nama Lengkap (Opsional)</label>
+                <input class="input" id="c-fullname" placeholder="Contoh: Muhammad Royan Al-Fatih" value="${esc(targetChild ? (targetChild.full_name || '') : '')}" style="font-size:14px;padding:9px 12px;">
+              </div>
+
+              <div class="form-group" style="margin-bottom:12px;">
+                <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Asal Sekolah (Opsional)</label>
+                <input class="input" id="c-school" placeholder="Contoh: SDN 1 Tuban / TK Pertiwi" value="${esc(targetChild ? (targetChild.school || '') : '')}" style="font-size:14px;padding:9px 12px;">
+              </div>
+
+              <div class="form-group" style="margin-bottom:12px;">
+                <label style="font-weight:800;font-size:12px;display:block;margin-bottom:6px;">Pilih Karakter Avatar</label>
+                <div class="emoji-picker-grid">
+                  ${emojis.map(em => `
+                    <button type="button" class="emoji-picker-btn ${em === selEmoji ? 'active' : ''}" data-emoji="${em}">
+                      ${em}
+                    </button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:14px;">
+                <label style="font-weight:800;font-size:12px;display:block;margin-bottom:6px;">Pilih Warna Profil</label>
+                <div class="color-picker-grid">
+                  ${colors.map(col => `
+                    <button type="button" class="color-picker-btn ${col.hex.toLowerCase() === selColor.toLowerCase() ? 'active' : ''}" data-color="${col.hex}" title="${col.name}" style="background-color:${col.hex};"></button>
+                  `).join('')}
+                </div>
+              </div>
+
+              <div class="form-group" style="margin-bottom:16px;">
+                <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;color:var(--duo-gray-dark);">
+                  <input type="checkbox" id="c-is-tk" ${targetChild && Number(targetChild.is_tk) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--duo-green);">
+                  <span>🎨 Aktifkan Mode TK / PAUD (Tampilan lebih ramah balita &amp; audio interaktif)</span>
+                </label>
+              </div>
+
+              <div style="display:flex;gap:10px;justify-content:flex-end;">
+                <button type="button" class="btn btn-outline btn-sm" id="c-cancel-btn">Batal</button>
+                <button type="submit" class="btn btn-green btn-sm" id="c-save-btn">
+                  ${isEdit ? '💾 Simpan Perubahan' : '➕ Tambah Anak Sekarang'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      `;
+
+      const close = () => { modalRoot.innerHTML = ''; };
+      document.getElementById('child-modal-close').onclick = close;
+      document.getElementById('c-cancel-btn').onclick = close;
+      document.getElementById('child-modal-backdrop').onclick = (e) => {
+        if (e.target.id === 'child-modal-backdrop') close();
+      };
+
+      document.querySelectorAll('.emoji-picker-btn').forEach(b => {
+        b.onclick = () => {
+          selEmoji = b.getAttribute('data-emoji');
+          draw();
+        };
+      });
+
+      document.querySelectorAll('.color-picker-btn').forEach(b => {
+        b.onclick = () => {
+          selColor = b.getAttribute('data-color');
+          draw();
+        };
+      });
+
+      document.getElementById('child-form').onsubmit = async (e) => {
+        e.preventDefault();
+        const name = (document.getElementById('c-name')?.value || '').trim();
+        const gradeId = Number(document.getElementById('c-grade-id')?.value || 0);
+        const fullName = (document.getElementById('c-fullname')?.value || '').trim();
+        const school = (document.getElementById('c-school')?.value || '').trim();
+        const isTk = document.getElementById('c-is-tk')?.checked ? 1 : 0;
+
+        if (!name) return alert('Nama panggilan anak wajib diisi!');
+        if (!gradeId) return alert('Silakan pilih jenjang / kelas untuk anak!');
+
+        const saveBtn = document.getElementById('c-save-btn');
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Menyimpan...';
+
+        try {
+          if (isEdit) {
+            await apiPost('parent_edit_child', {
+              id: targetChild.id,
+              name,
+              full_name: fullName,
+              grade_id: gradeId,
+              avatar_emoji: selEmoji,
+              theme_color: selColor,
+              school,
+              is_tk: isTk,
+            }, true);
+            alert(`✅ Data ${name} berhasil diperbarui!`);
+            if (state.activeChild && Number(state.activeChild.id) === Number(targetChild.id)) {
+              state.activeChild.name = name;
+              state.activeChild.grade_id = gradeId;
+              state.activeChild.avatar_emoji = selEmoji;
+              state.activeChild.theme_color = selColor;
+              sessionStorage.setItem('cbt3r_active_child', JSON.stringify(state.activeChild));
+            }
+          } else {
+            await apiPost('parent_create_child', {
+              name,
+              full_name: fullName,
+              grade_id: gradeId,
+              avatar_emoji: selEmoji,
+              theme_color: selColor,
+              school,
+              is_tk: isTk,
+            }, true);
+            alert(`🎉 Profil ${name} berhasil ditambahkan! Seluruh soal pada jenjang tersebut langsung siap dikerjakan.`);
+          }
+          close();
+          if (window.location.hash === '#/parent') {
+            state.parentTab = 'children';
+            renderParentDashboard();
+          } else {
+            renderHome();
+          }
+        } catch (err) {
+          alert('Gagal menyimpan: ' + err.message);
+          saveBtn.disabled = false;
+          saveBtn.textContent = isEdit ? '💾 Simpan Perubahan' : '➕ Tambah Anak Sekarang';
+        }
+      };
+    };
+
+    draw();
+  }
+
+    async function openAttemptSnapshotModal(attemptId) {
     modalRoot.innerHTML = `
       <div class="modal-backdrop" id="snap-backdrop">
         <div class="modal-box modal-wide">
@@ -2994,6 +3393,17 @@ Ketentuan:
     pickChild: (slug) => { playTone('tap'); navigate(`#/child/${encodeURIComponent(slug)}`); },
     pickGrade: (id) => { playTone('tap'); state.categoryFilter = 'ALL'; state.statusFilter = 'ALL'; state.gradeSearch = ''; navigate(`#/grade/${id}`); },
     openParent: () => { playTone('tap'); openParentModal(); },
+    openAddChild: () => {
+      playTone('tap');
+      openParentModal(() => {
+        state.parentTab = 'children';
+        navigate('#/parent');
+        setTimeout(() => {
+          const btn = document.getElementById('btn-parent-add-child');
+          if (btn) btn.click();
+        }, 350);
+      });
+    },
   };
 
   window.addEventListener('hashchange', route);

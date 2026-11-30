@@ -15,6 +15,9 @@ scripts/seed_all.py
 scripts/add_rere_paket4.py
 scripts/add_rere_latihan_harian.py
 scripts/add_rere_latihan_bab6_10.py
+scripts/add_rere_latihan_bab11_15.py
+scripts/add_rere_pemantapan_3bab.py
+scripts/add_rara_latihan_jawa.py
 scripts/classify_rizal_levels.py
 .env
 *.log
