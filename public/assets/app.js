@@ -394,13 +394,19 @@
           <div class="child-avatar" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
             ${esc(c.avatar_emoji)}
           </div>
-          <h2 class="child-name">${esc(c.name)}</h2>
-          <div class="child-grade-pill" style="background:${esc(c.theme_color)}">${esc(c.active_grade_label || c.grade_name || '')}</div>
-          <p class="child-school">${esc(c.school)}</p>
-          <div class="child-mini-stats">
-            <span class="stat-chip" title="${c.exam_count} Paket Soal">📚 <span>${c.exam_count}</span><span class="stat-lbl"> Paket Soal</span></span>
-            <span class="stat-chip" title="${c.total_stars} Bintang">⭐ <span>${c.total_stars}</span></span>
-            <span class="stat-chip" title="${c.attempts_count} Kali Latihan">✅ <span>${c.attempts_count}</span><span class="stat-lbl">x</span></span>
+          <div class="child-card-body">
+            <div class="child-card-title-row">
+              <h2 class="child-name">${esc(c.name)}</h2>
+              <span class="child-grade-pill" style="background:${esc(c.theme_color)};">${esc(c.active_grade_label || c.grade_name || '')}</span>
+              ${Number(c.is_tk) ? '<span class="mode-badge" style="background:#FFF3BF;color:#8F6B00;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800;">Mode TK</span>' : ''}
+            </div>
+            ${c.full_name && c.full_name !== c.name ? `<div class="child-fullname">${esc(c.full_name)}</div>` : ''}
+            <p class="child-school">${esc(c.school || 'Belum diisi')}</p>
+            <div class="child-mini-stats">
+              <span class="stat-chip" title="${c.exam_count} Paket Soal">📚 <strong>${c.exam_count}</strong><span class="stat-lbl"> Paket Soal</span></span>
+              <span class="stat-chip" title="${c.total_stars} Bintang">⭐ <strong>${c.total_stars}</strong><span class="stat-lbl"> Bintang</span></span>
+              <span class="stat-chip" title="${c.attempts_count} Kali Latihan">✅ <strong>${c.attempts_count}</strong><span class="stat-lbl">x Latihan</span></span>
+            </div>
           </div>
         </div>
       `;
@@ -3139,7 +3145,7 @@ Ketentuan:
             </div>
 
             <form id="child-form" onsubmit="return false;">
-              <div class="p-form-grid" style="grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;">
+              <div class="child-modal-form-grid">
                 <div class="form-group">
                   <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Nama Panggilan <span style="color:var(--duo-red-dark);">*</span></label>
                   <input class="input" id="c-name" required placeholder="Contoh: Royan / Rizal / Rara" value="${esc(targetChild ? targetChild.name : '')}" style="font-size:14px;padding:9px 12px;">
@@ -3192,7 +3198,7 @@ Ketentuan:
                 </label>
               </div>
 
-              <div style="display:flex;gap:10px;justify-content:flex-end;">
+              <div class="child-modal-actions">
                 <button type="button" class="btn btn-outline btn-sm" id="c-cancel-btn">Batal</button>
                 <button type="submit" class="btn btn-green btn-sm" id="c-save-btn">
                   ${isEdit ? '💾 Simpan Perubahan' : '➕ Tambah Anak Sekarang'}

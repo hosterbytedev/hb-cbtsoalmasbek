@@ -356,133 +356,176 @@ button, input, select, textarea {
   margin: 0;
 }
 
+/* ---------- Home Screen: Refined Adaptive Children Grid ---------- */
 .home-screen .children-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
   gap: 14px;
 }
 
 .home-screen .child-card {
-  padding: 18px 12px 16px;
+  padding: 18px 14px 16px;
   border-radius: 18px;
   border-bottom-width: 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  position: relative;
+  overflow: hidden;
 }
 
 .home-screen .child-card-banner {
   height: 8px;
+  top: 0;
+  left: 0;
+  right: 0;
 }
 
 .home-screen .child-avatar {
-  width: 64px;
-  height: 64px;
+  width: 66px;
+  height: 66px;
   margin: 4px auto 10px;
   border-radius: 20px;
   font-size: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.home-screen .child-card-body {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.home-screen .child-card-title-row {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin-bottom: 2px;
 }
 
 .home-screen .child-name {
-  font-size: 21px;
-  margin: 0 0 3px;
+  font-size: 20px;
+  font-weight: 900;
+  margin: 0;
+  line-height: 1.25;
+}
+
+.home-screen .child-fullname {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-dark);
+  margin-bottom: 2px;
 }
 
 .home-screen .child-grade-pill {
   padding: 3px 10px;
-  font-size: 12.5px;
-  margin-bottom: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  border-radius: 999px;
+  color: #fff;
 }
 
 .home-screen .child-school {
   font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
   margin: 0 0 10px;
-  line-height: 1.25;
+  line-height: 1.3;
 }
 
 .home-screen .child-mini-stats {
+  display: flex;
+  justify-content: center;
   gap: 6px;
   padding-top: 10px;
+  border-top: 2px dashed var(--border);
   font-size: 12px;
+  font-weight: 800;
   flex-wrap: wrap;
+  width: 100%;
 }
 
 .home-screen .stat-chip {
-  padding: 3px 7px;
+  padding: 3px 8px;
   font-size: 11.5px;
+  font-weight: 800;
   border-radius: 8px;
+  background: #F1F5F9;
 }
 
-/* Tablet & Mobile Breakpoints for Home Screen */
-@media (max-width: 620px) {
+/* Tablet & Mobile Breakpoints for Home Screen (< 640px) */
+@media (max-width: 640px) {
   .home-screen {
-    padding: 8px 8px 20px;
+    padding: 8px 10px 24px;
   }
   .home-screen .hero-box {
-    padding: 2px 4px 12px;
+    padding: 4px 6px 14px;
   }
-  .home-screen .hero-box h1 {
-    font-size: 18px;
+  .hero-top-row {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
   }
-  .home-screen .hero-box p {
-    font-size: 13.5px;
+  .hero-btn-wrap button {
+    width: 100%;
+    justify-content: center;
+    padding: 10px 14px;
+    font-size: 14px;
   }
-  .home-screen .children-grid {
-    gap: 8px;
-  }
-  .home-screen .child-card {
-    padding: 12px 6px 12px;
-    border-radius: 15px;
-    border-bottom-width: 4px;
-  }
-  .home-screen .child-avatar {
-    width: 48px;
-    height: 48px;
-    font-size: 26px;
-    border-radius: 14px;
-    margin: 2px auto 6px;
-  }
-  .home-screen .child-name {
-    font-size: 16px;
-    margin: 0 0 2px;
-  }
-  .home-screen .child-grade-pill {
-    padding: 2px 7px;
-    font-size: 10.5px;
-    margin-bottom: 4px;
-  }
-  .home-screen .child-school {
-    font-size: 10px;
-    margin: 0 0 6px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    max-width: 100%;
-  }
-  .home-screen .child-mini-stats {
-    gap: 3px;
-    padding-top: 6px;
-    font-size: 10.5px;
-  }
-  .home-screen .stat-lbl {
-    display: none;
-  }
-  .home-screen .stat-chip {
-    padding: 2px 5px;
-    font-size: 10px;
-  }
-}
 
-@media (max-width: 360px) {
+  .jenjang-section {
+    margin-bottom: 20px;
+  }
+  .jenjang-section-header {
+    margin-bottom: 10px;
+    padding-bottom: 6px;
+  }
+  .jenjang-title-group {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px 8px;
+  }
+  .jenjang-icon {
+    font-size: 20px;
+  }
+  .jenjang-name {
+    font-size: 17px;
+    font-weight: 900;
+  }
+  .jenjang-badge {
+    font-size: 11px;
+    padding: 2px 7px;
+  }
+  .jenjang-meta {
+    font-size: 12px;
+    font-weight: 700;
+    margin-left: auto;
+  }
+
+  /* KARTU ANAK MOBILE: Horizontal Card yang lapang, proporsional, dan nyaman di-tap */
   .home-screen .children-grid {
     grid-template-columns: 1fr;
     gap: 10px;
   }
+
   .home-screen .child-card {
     display: flex;
     flex-direction: row;
     align-items: center;
     text-align: left;
-    padding: 12px 14px;
+    padding: 12px 14px 12px 16px;
+    border-radius: 16px;
+    border-bottom-width: 4px;
     gap: 12px;
   }
+
   .home-screen .child-card-banner {
     width: 6px;
     height: 100%;
@@ -490,19 +533,87 @@ button, input, select, textarea {
     left: 0;
     bottom: 0;
     right: auto;
+    border-radius: 16px 0 0 16px;
   }
+
   .home-screen .child-avatar {
+    width: 58px;
+    height: 58px;
+    font-size: 30px;
+    border-radius: 16px;
     margin: 0;
     flex-shrink: 0;
   }
-  .home-screen .child-school {
-    white-space: normal;
+
+  .home-screen .child-card-body {
+    flex: 1;
+    min-width: 0;
+    align-items: flex-start;
+    gap: 2px;
   }
-  .home-screen .child-mini-stats {
+
+  .home-screen .child-card-title-row {
     flex-direction: row;
-    border-top: none;
-    padding-top: 0;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 0;
   }
+
+  .home-screen .child-name {
+    font-size: 18px;
+    font-weight: 900;
+    margin: 0;
+    line-height: 1.2;
+  }
+
+  .home-screen .child-fullname {
+    font-size: 11.5px;
+    margin: 0;
+    line-height: 1.2;
+    color: var(--text-muted);
+  }
+
+  .home-screen .child-grade-pill {
+    padding: 2px 8px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border-radius: 6px;
+    margin: 0;
+    line-height: 1.2;
+  }
+
+  .home-screen .child-school {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--text-muted);
+    margin: 1px 0 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .home-screen .child-mini-stats {
+    display: flex;
+    flex-direction: row;
+    flex-wrap: wrap;
+    gap: 5px;
+    padding-top: 4px;
+    margin-top: 2px;
+    border-top: none;
+    font-size: 11px;
+    justify-content: flex-start;
+  }
+
+  .home-screen .stat-chip {
+    padding: 2px 6px;
+    font-size: 10.5px;
+    font-weight: 800;
+    border-radius: 6px;
+    background: #F1F5F9;
+  }
+
   .home-screen .stat-lbl {
     display: inline;
   }
@@ -2310,7 +2421,7 @@ table.data-table th {
 .parent-child-header { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 16px; }
 .parent-child-header h2 { margin: 0 0 4px; font-size: 20px; font-weight: 900; }
 .parent-child-header p { margin: 0; font-size: 14px; font-weight: 700; color: var(--text-muted); }
-.parent-child-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 14px; }
+.parent-child-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 14px; }
 .parent-child-card { padding: 16px; border-radius: 16px; }
 .parent-child-card-top { display: flex; align-items: flex-start; gap: 12px; }
 .parent-child-avatar { width: 54px; height: 54px; border-radius: 16px; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
@@ -2324,16 +2435,121 @@ table.data-table th {
 .emoji-picker-grid { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
 .emoji-picker-btn { width: 42px; height: 42px; border-radius: 12px; border: 2px solid #E2E8F0; background: #FFF; font-size: 22px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; transition: transform 0.1s, border-color 0.1s; }
 .emoji-picker-btn:hover { transform: scale(1.08); border-color: var(--duo-blue); }
-.emoji-picker-btn.selected { border-color: var(--duo-blue); background: #EBF8FF; box-shadow: 0 0 0 2px var(--duo-blue-dark); }
+.emoji-picker-btn.active { border-color: var(--duo-blue); background: #EBF8FF; box-shadow: 0 0 0 2px var(--duo-blue-dark); }
 .color-picker-grid { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
 .color-picker-btn { width: 38px; height: 38px; border-radius: 50%; border: 3px solid #FFF; box-shadow: 0 1px 3px rgba(0,0,0,0.2); cursor: pointer; transition: transform 0.1s; }
 .color-picker-btn:hover { transform: scale(1.12); }
-.color-picker-btn.selected { transform: scale(1.15); box-shadow: 0 0 0 3px var(--duo-green-dark); }
+.color-picker-btn.active { transform: scale(1.15); box-shadow: 0 0 0 3px var(--duo-green-dark); }
+
+/* Form Grid & Actions Modal Anak */
+.child-modal-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.child-modal-actions {
+  display: flex;
+  gap: 10px;
+  justify-content: flex-end;
+}
+
 @media (max-width: 640px) {
   .question-bank-modal { padding:0 12px 14px !important; }
   .question-bank-options,.qb-form-opts,.qb-form-foot { grid-template-columns:1fr; }
   .qb-title-wrap h3 { font-size:14.5px; }
+
+  /* Parent Child Tab in Mobile */
+  .parent-child-header {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .parent-child-header button {
+    width: 100%;
+    justify-content: center;
+    padding: 10px;
+    font-size: 14px;
+  }
+  .parent-child-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+  .parent-child-card {
+    padding: 14px;
+    border-radius: 14px;
+  }
+  .parent-child-avatar {
+    width: 48px;
+    height: 48px;
+    font-size: 24px;
+    border-radius: 14px;
+  }
+  .parent-child-name {
+    font-size: 17px;
+  }
+  .parent-child-card .child-mini-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 5px;
+    margin: 10px 0 8px;
+    border-top: 1px dashed var(--border);
+    padding-top: 8px;
+  }
+  .parent-child-card .stat-chip {
+    font-size: 11px;
+    padding: 4px 6px;
+    justify-content: center;
+    text-align: center;
+  }
+  .parent-child-card .p-card-actions {
+    display: grid;
+    grid-template-columns: 1.4fr 1fr 1fr;
+    gap: 6px;
+    margin-top: 8px;
+  }
+  .parent-child-card .p-card-actions button {
+    padding: 8px 6px;
+    font-size: 12px;
+    justify-content: center;
+  }
+
+  /* Child Modal Form Grid in Mobile */
+  .child-modal-form-grid {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+  .modal-box.modal-md {
+    padding: 18px 14px;
+    max-height: 92vh;
+  }
+  .emoji-picker-grid {
+    gap: 6px;
+  }
+  .emoji-picker-btn {
+    width: 38px;
+    height: 38px;
+    font-size: 20px;
+  }
+  .color-picker-grid {
+    gap: 8px;
+  }
+  .color-picker-btn {
+    width: 34px;
+    height: 34px;
+  }
+  .child-modal-actions {
+    flex-direction: column-reverse;
+    gap: 8px;
+  }
+  .child-modal-actions button {
+    width: 100%;
+    justify-content: center;
+    padding: 11px;
+    font-size: 14px;
+  }
 }
+
 @media (max-width: 520px) {
   .parent-panel .parent-intro { align-items: flex-start; }
   .parent-panel .parent-subtitle { max-width: 210px; }
@@ -2343,7 +2559,49 @@ table.data-table th {
   .parent-panel .parent-main-tab .parent-live-dot { display: inline-block; margin-top: 2px; }
   .parent-panel .parent-child-tabs { display: flex; overflow-x: auto; flex-wrap: wrap; gap: 6px; }
   .parent-panel .parent-child-tabs .filter-pill { padding: 7px 2px; font-size: 12px; }
+
+  /* Profile banner & stats in mobile */
+  .profile-banner {
+    padding: 14px 16px;
+    gap: 12px;
+    border-radius: 16px;
+  }
+  .profile-banner-emoji {
+    width: 54px;
+    height: 54px;
+    border-radius: 16px;
+    font-size: 30px;
+  }
+  .profile-banner h2 {
+    font-size: 20px;
+    margin: 0 0 2px;
+  }
+  .profile-banner p {
+    font-size: 12px;
+  }
+  .stats-strip {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+    margin-bottom: 18px;
+  }
+  .stat-box {
+    padding: 10px 4px;
+    border-radius: 14px;
+    text-align: center;
+  }
+  .stat-box .val {
+    font-size: 16px;
+  }
+  .stat-box .lbl {
+    font-size: 10.5px;
+  }
+  .grade-card {
+    padding: 12px 14px;
+    border-radius: 14px;
+  }
 }
+
 @media (max-width: 360px) {
   .parent-panel .parent-intro h1 { font-size: 20px !important; }
   .parent-panel .parent-add { padding: 5px 7px; }
