@@ -415,15 +415,8 @@
         ${renderTopbar(false)}
         <main class="container home-screen">
           <div class="hero-box">
-            <div class="hero-top-row">
-              <div>
-                <h1>Halo! Siapa yang mau latihan hari ini? ✨</h1>
-                <p>Pilih namamu langsung per jenjang kelas, tanpa perlu login!</p>
-              </div>
-              <div class="hero-btn-wrap">
-                <button class="btn btn-blue btn-sm" id="btn-quick-add-child" style="white-space:nowrap;">➕ Tambah Anak</button>
-              </div>
-            </div>
+            <h1>Halo! Siapa yang mau latihan hari ini? ✨</h1>
+            <p>Pilih namamu langsung sesuai jenjang kelas, tanpa perlu login!</p>
           </div>
 
           ${sections.length ? sections.map(sec => `
@@ -448,10 +441,7 @@
         </main>
       `;
 
-      const addBtn = document.getElementById('btn-quick-add-child');
-      if (addBtn) {
-        addBtn.onclick = () => window.__cbt.openAddChild();
-      }
+
     } catch (e) {
       renderError(e.message);
     }
@@ -2732,6 +2722,10 @@ Ketentuan:
 
 
   async function openQuestionBankModal(examId) {
+    if (!state.parentToken) {
+      openParentModal(() => openQuestionBankModal(examId));
+      return;
+    }
     let hasMutated = false;
     const close = () => {
       modalRoot.innerHTML = '';
@@ -3113,6 +3107,10 @@ Ketentuan:
   }
 
   function openChildModal(targetChild, grades) {
+    if (!state.parentToken) {
+      openParentModal(() => openChildModal(targetChild, grades));
+      return;
+    }
     const isEdit = !!targetChild;
     const emojis = ['🦁', '🦊', '🐰', '🐯', '🐼', '🐨', '🦄', '🚀', '🌟', '🎨', '⚽', '📚', '🦖', '🐬', '🐱', '🐶', '🐻', '🦉', '🐮', '🐸'];
     const colors = [
@@ -3296,6 +3294,10 @@ Ketentuan:
   }
 
     async function openAttemptSnapshotModal(attemptId) {
+    if (!state.parentToken) {
+      openParentModal(() => openAttemptSnapshotModal(attemptId));
+      return;
+    }
     modalRoot.innerHTML = `
       <div class="modal-backdrop" id="snap-backdrop">
         <div class="modal-box modal-wide">
@@ -3399,17 +3401,6 @@ Ketentuan:
     pickChild: (slug) => { playTone('tap'); navigate(`#/child/${encodeURIComponent(slug)}`); },
     pickGrade: (id) => { playTone('tap'); state.categoryFilter = 'ALL'; state.statusFilter = 'ALL'; state.gradeSearch = ''; navigate(`#/grade/${id}`); },
     openParent: () => { playTone('tap'); openParentModal(); },
-    openAddChild: () => {
-      playTone('tap');
-      openParentModal(() => {
-        state.parentTab = 'children';
-        navigate('#/parent');
-        setTimeout(() => {
-          const btn = document.getElementById('btn-parent-add-child');
-          if (btn) btn.click();
-        }, 350);
-      });
-    },
   };
 
   window.addEventListener('hashchange', route);
