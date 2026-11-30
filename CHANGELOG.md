@@ -9,6 +9,11 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.0.1] - 2026-11-30
+
+### Diperbarui
+- Menyelaraskan dokumentasi [README.md](README.md) (penambahan bagian **Tips Penggunaan di Rumah** dan panduan rincian versioning `v1.0.x` / `v1.x.0` / `v2.0.0`) agar konsisten dengan mekanisme rilis & dokumentasi di `hb-cbtcaberawit`.
+
 ## [v1.0.0] - 2026-11-30
 
 ### Ditambahkan

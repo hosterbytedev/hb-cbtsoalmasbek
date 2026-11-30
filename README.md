@@ -1,6 +1,6 @@
 # 🚀 HB CBT Soal Masbek (CBT-3R) — Aplikasi Latihan Soal Anak Ala Duolingo
 
-[![Version](https://img.shields.io/badge/version-v1.0.0-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
+[![Version](https://img.shields.io/badge/version-v1.0.1-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4.svg)](https://www.php.net/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite3-003B57.svg)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
@@ -60,6 +60,11 @@ Aplikasi **Computer Based Test (CBT)** sederhana, ringan, responsif di HP/laptop
            5. Tab 📊 Nilai  → Lihat rekap nilai & detail jawaban salah anak
            6. Tab 🕵️ Log   → Audit seluruh aktivitas anak & orang tua
 ```
+
+### Tips Penggunaan di Rumah
+1. **Ganti PIN Orang Tua pertama kali:** Masuk ke `👨‍👩‍👧‍👦 Orang Tua` → PIN default `2026` → menu `☰` → `⚙️ Pengaturan & PIN` → ubah ke PIN khusus (4–8 digit angka).
+2. **Suara anak default nonaktif:** Jika ingin mengaktifkan efek suara Duolingo saat anak menjawab, aktifkan 1-klik di menu `⚙️ Pengaturan & PIN`.
+3. **Buat Soal Cepat dari Buku/LKS:** Buka tab `➕ Tambah`, klik **Copy Prompt AI**, kirim ke ChatGPT/Gemini bersama foto materi, lalu tempel hasilnya di kotak Smart Paste dan klik Simpan.
 
 ---
 
@@ -183,17 +188,22 @@ Aturan wajib:
 
 ---
 
-## 🏷️ Panduan Versioning & Git Tag
+## 🏷️ Panduan Versioning & Git Tag (Untuk Kontributor)
 
-Setiap ada penambahan fitur baru atau perbaikan bug, perbarui **`CHANGELOG.md`** dan buat **Git Tag** mengikuti Semantic Versioning (`vMAJOR.MINOR.PATCH`):
+Setiap ada penambahan fitur baru atau perbaikan bug, mohon selalu perbarui **`CHANGELOG.md`** dan buat **Git Tag** mengikuti Semantic Versioning (`vMAJOR.MINOR.PATCH`):
 
 ```bash
+# Contoh setelah menambah fitur baru (v1.0.1 -> v1.1.0):
 git add .
 git commit -m "feat: deskripsi singkat fitur baru"
 git tag -a v1.1.0 -m "Release v1.1.0 - Deskripsi singkat fitur baru"
 git push origin main
 git push origin v1.1.0
 ```
+
+- Gunakan `v1.0.x` (PATCH) untuk perbaikan bug / perbaikan teks / dokumentasi.
+- Gunakan `v1.x.0` (MINOR) untuk penambahan fitur baru.
+- Gunakan `v2.0.0` (MAJOR) jika ada perubahan struktur besar yang tidak kompatibel ke belakang.
 
 ---
 
