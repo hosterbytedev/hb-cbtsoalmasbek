@@ -338,11 +338,15 @@
   }
 
   function renderBuildMetaFooter() {
-    if (!APP_META.version && !APP_META.updated) return '';
     const parts = [];
     if (APP_META.version) parts.push(`Versi ${esc(APP_META.version)}`);
     if (APP_META.updated) parts.push(`Pembaruan terakhir: ${esc(APP_META.updated)}`);
-    return `<footer class="app-build-footer" aria-label="Informasi versi aplikasi">${parts.join(' · ')}</footer>`;
+    return `
+      <footer class="app-build-footer" aria-label="Informasi versi dan pengelola aplikasi">
+        ${parts.length ? `<div>${parts.join(' · ')}</div>` : ''}
+        <div>Managed by <a href="https://hosterbyte.com" target="_blank" rel="noopener noreferrer">hosterbyte.com</a></div>
+      </footer>
+    `;
   }
 
   function renderTopbar(showHomeBtn = false, parentMode = false) {

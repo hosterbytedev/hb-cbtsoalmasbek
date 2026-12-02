@@ -9,9 +9,9 @@ if (preg_match('#/daftarnama/$#i', $reqPath)) {
     header('Location: ' . $target, true, 302);
     exit;
 }
-$appVersion = 'v1.2.3';
-$appLastUpdated = '3 Des 2026, 03:59 WIB';
-$v = '20261203-03';
+$appVersion = 'v1.2.4';
+$appLastUpdated = '3 Des 2026, 04:02 WIB';
+$v = '20261203-04';
 ?><!DOCTYPE html>
 <html lang="id">
 <head>

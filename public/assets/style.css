@@ -2768,7 +2768,18 @@ table.data-table th {
   color: #5b6b7f;
   font-size: 12px;
   font-weight: 700;
-  line-height: 1.4;
+  line-height: 1.5;
+}
+.app-build-footer a {
+  color: #126b93;
+  font-weight: 800;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+.app-build-footer a:focus-visible {
+  outline: 3px solid #17689c;
+  outline-offset: 2px;
+  border-radius: 4px;
 }
 .parent-panel .app-build-footer { margin-top: 18px; }
 .home-empty { text-align: center; font-weight: 800; }

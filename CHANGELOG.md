@@ -9,6 +9,11 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.2.4] - 2026-12-03
+
+### Ditambahkan
+- Menambahkan keterangan `Managed by hosterbyte.com` (tautan ke `https://hosterbyte.com`) pada footer informasi versi di beranda dan panel orang tua.
+
 ## [v1.2.3] - 2026-12-03
 
 ### Ditambahkan
