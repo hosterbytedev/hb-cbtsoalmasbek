@@ -28,6 +28,7 @@
     liveCountdown: 5,
     parentTab: 'overview',
     parentChildFilter: 'ALL',
+    competencySubjectFilter: 'ALL',
     homeGradeFilter: 'all',
     activeChild: (() => {
       try { return JSON.parse(sessionStorage.getItem('cbt3r_active_child') || 'null'); } catch(e) { return null; }
@@ -1961,6 +1962,7 @@
           parent_setting: '🔊 Ubah Suara',
           parent_change_pin: '🔑 Ganti PIN',
           parent_change_reg_pin: '🔑 Ganti PIN Daftar',
+          parent_competency_tag: '🏷️ Kelola Tag',
           public_register_child: '📝 Daftar Nama Umum',
           public_register_fail: '🚫 Gagal PIN Daftar',
         };
@@ -2946,6 +2948,36 @@ Ketentuan:
             <button class="btn btn-blue" id="btn-add-grade">➕ Tambah Kelas</button>
           </div>
 
+          <div class="prestart-card" id="comp-tag-manager-card" style="margin-bottom:14px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+              <h3 style="margin:0;">🏷️ Kamus Tag Kompetensi</h3>
+              <span class="ctag-count-pill" id="ctag-count-pill">Memuat...</span>
+            </div>
+            <p style="font-size:13.5px;font-weight:700;color:var(--text-muted);margin:0 0 12px;">
+              Daftar tag baku per mata pelajaran untuk pemetaan soal dan analisis belajar anak.
+            </p>
+            <div class="ctag-add-grid">
+              <div class="form-group" style="margin:0;">
+                <label>Mata Pelajaran</label>
+                <input class="input" id="ctag-subject" list="ctag-subject-list" placeholder="Pilih atau tulis mapel">
+                <datalist id="ctag-subject-list"></datalist>
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label>Nama Tag Kompetensi</label>
+                <input class="input" id="ctag-label" maxlength="80" placeholder="Misal: Perkalian &amp; Pembagian">
+              </div>
+              <div class="form-group" style="margin:0;">
+                <label>Slug (opsional)</label>
+                <input class="input" id="ctag-slug" maxlength="64" placeholder="Otomatis dari nama tag">
+              </div>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin:10px 0 14px;">
+              <button type="button" class="btn btn-green btn-sm" id="btn-ctag-add">➕ Tambah Tag</button>
+              <select class="select ctag-filter-select" id="ctag-filter-subject" aria-label="Saring tag menurut mapel"></select>
+            </div>
+            <div id="ctag-list-wrap"><div class="parent-summary-empty">Memuat kamus tag kompetensi...</div></div>
+          </div>
+
           <div class="prestart-card" style="margin-bottom:14px;">
             <h3 style="margin-top:0;">🔑 Ganti PIN Mode Orang Tua</h3>
             <div class="form-group">
@@ -3000,6 +3032,115 @@ Ketentuan:
             document.getElementById('new-reg-pin').value = '';
           } catch (e) { alert(e.message); }
         };
+
+        const loadCompetencyTags = async () => {
+          const listWrap = document.getElementById('ctag-list-wrap');
+          const countPill = document.getElementById('ctag-count-pill');
+          const filterSel = document.getElementById('ctag-filter-subject');
+          const subjectList = document.getElementById('ctag-subject-list');
+          const subjectInput = document.getElementById('ctag-subject');
+          if (!listWrap || !filterSel) return;
+          try {
+            const res = await apiGet('parent_competency_tags', {}, true);
+            const allTags = res.tags || [];
+            const subjects = res.subjects || [];
+            if (subjectList) {
+              subjectList.innerHTML = subjects.map(s => `<option value="${esc(s)}"></option>`).join('');
+            }
+            if (state.competencySubjectFilter !== 'ALL' && !subjects.includes(state.competencySubjectFilter)) {
+              state.competencySubjectFilter = 'ALL';
+            }
+            filterSel.innerHTML = `<option value="ALL">Semua Mapel (${allTags.length})</option>` +
+              subjects.map(s => {
+                const cnt = allTags.filter(t => t.subject === s).length;
+                return `<option value="${esc(s)}" ${state.competencySubjectFilter === s ? 'selected' : ''}>${esc(s)} (${cnt})</option>`;
+              }).join('');
+            if (subjectInput && !subjectInput.value && state.competencySubjectFilter !== 'ALL') {
+              subjectInput.value = state.competencySubjectFilter;
+            }
+            const visible = state.competencySubjectFilter === 'ALL'
+              ? allTags
+              : allTags.filter(t => t.subject === state.competencySubjectFilter);
+            const activeCount = visible.filter(t => Number(t.is_active) === 1).length;
+            if (countPill) countPill.textContent = `${activeCount}/${visible.length} aktif`;
+            if (!visible.length) {
+              listWrap.innerHTML = '<div class="parent-summary-empty">Belum ada tag untuk mapel ini.</div>';
+            } else {
+              listWrap.innerHTML = visible.map(t => {
+                const isActive = Number(t.is_active) === 1;
+                return `
+                  <div class="ctag-row ${isActive ? '' : 'is-inactive'}">
+                    <div class="ctag-row-info">
+                      <div class="ctag-row-title">
+                        <strong>${esc(t.label)}</strong>
+                        <span class="ctag-status ${isActive ? 'is-on' : 'is-off'}">${isActive ? 'Aktif' : 'Nonaktif'}</span>
+                      </div>
+                      <div class="ctag-row-meta">
+                        ${state.competencySubjectFilter === 'ALL' ? `<span>${esc(t.subject)}</span> · ` : ''}
+                        <code>${esc(t.slug)}</code>
+                      </div>
+                    </div>
+                    <button type="button" class="btn btn-sm ${isActive ? 'btn-ghost' : 'btn-green'}" data-ctag-toggle="${t.id}" data-ctag-next="${isActive ? 0 : 1}">
+                      ${isActive ? 'Nonaktifkan' : 'Aktifkan'}
+                    </button>
+                  </div>
+                `;
+              }).join('');
+              listWrap.querySelectorAll('[data-ctag-toggle]').forEach(btn => {
+                btn.onclick = async () => {
+                  btn.disabled = true;
+                  try {
+                    await apiPost('parent_toggle_competency_tag', {
+                      id: Number(btn.dataset.ctagToggle),
+                      is_active: Number(btn.dataset.ctagNext) === 1,
+                    }, true);
+                    await loadCompetencyTags();
+                  } catch (e) {
+                    alert(e.message);
+                    btn.disabled = false;
+                  }
+                };
+              });
+            }
+            filterSel.onchange = () => {
+              state.competencySubjectFilter = filterSel.value;
+              if (subjectInput && state.competencySubjectFilter !== 'ALL') {
+                subjectInput.value = state.competencySubjectFilter;
+              }
+              loadCompetencyTags();
+            };
+          } catch (e) {
+            if (countPill) countPill.textContent = 'Gagal memuat';
+            listWrap.innerHTML = `<div class="parent-summary-empty">${esc(e.message)}</div>`;
+          }
+        };
+
+        document.getElementById('btn-ctag-add').onclick = async () => {
+          const subjectEl = document.getElementById('ctag-subject');
+          const labelEl = document.getElementById('ctag-label');
+          const slugEl = document.getElementById('ctag-slug');
+          const btn = document.getElementById('btn-ctag-add');
+          const subject = (subjectEl?.value || '').trim();
+          const label = (labelEl?.value || '').trim();
+          const slug = (slugEl?.value || '').trim();
+          if (!subject || !label) {
+            alert('Mata pelajaran dan nama tag kompetensi wajib diisi.');
+            return;
+          }
+          btn.disabled = true;
+          try {
+            const res = await apiPost('parent_save_competency_tag', { subject, label, slug }, true);
+            if (res.tag?.subject) state.competencySubjectFilter = res.tag.subject;
+            if (labelEl) labelEl.value = '';
+            if (slugEl) slugEl.value = '';
+            await loadCompetencyTags();
+          } catch (e) {
+            alert(e.message);
+          } finally {
+            btn.disabled = false;
+          }
+        };
+        loadCompetencyTags();
       }
     } catch (e) {
       if (e.message.includes('PIN') || e.message.includes('Token') || e.message.includes('Mode Orang Tua')) {

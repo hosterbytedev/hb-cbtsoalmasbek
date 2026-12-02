@@ -9,6 +9,11 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.2.5] - 2026-12-03
+
+### Ditambahkan
+- **Kamus Tag Kompetensi per Mapel (`E01`, `#1`):** Tabel SQLite `competency_tags`, seed kamus default idempoten per mata pelajaran, endpoint terautentikasi (`parent_competency_tags`, `parent_save_competency_tag`, `parent_toggle_competency_tag`), serta UI pengelola kamus tag di menu `⚙️ Pengaturan & PIN` Panel Orang Tua.
+
 ## [v1.2.4] - 2026-12-03
 
 ### Ditambahkan

@@ -148,6 +148,16 @@ function initSchema(PDO $pdo): void {
             FOREIGN KEY (child_id) REFERENCES children(id) ON DELETE CASCADE,
             FOREIGN KEY (grade_id) REFERENCES grades(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS competency_tags (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            subject TEXT NOT NULL,
+            slug TEXT NOT NULL,
+            label TEXT NOT NULL,
+            is_active INTEGER NOT NULL DEFAULT 1,
+            sort_order INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (datetime('now', '+7 hours')),
+            UNIQUE(subject, slug)
+        );
     ");
 
     // Non-destructive column migrations for existing DBs
@@ -205,6 +215,8 @@ function initSchema(PDO $pdo): void {
     if ($sStmt->fetchColumn() === false) {
         $pdo->exec("INSERT INTO settings (key, value) VALUES ('sound_enabled', '0')");
     }
+
+    seedDefaultCompetencyTags($pdo);
 }
 
 function isSoundEnabled(PDO $pdo): bool {
@@ -505,6 +517,157 @@ function questionReviewRows(array $questions, array $answers): array {
         ];
     }
     return $review;
+}
+
+function defaultCompetencyDictionary(): array {
+    return [
+        'Matematika' => [
+            'bilangan-operasi' => 'Bilangan & Operasi Hitung',
+            'pecahan-desimal' => 'Pecahan & Desimal',
+            'geometri-pengukuran' => 'Geometri & Pengukuran',
+            'pola-data' => 'Pola & Pengolahan Data',
+            'soal-cerita' => 'Pemecahan Masalah / Soal Cerita',
+        ],
+        'Bahasa Indonesia' => [
+            'membaca-pemahaman' => 'Membaca & Pemahaman Teks',
+            'kosakata-ejaan' => 'Kosakata & Ejaan (PUEBI)',
+            'tata-bahasa' => 'Tata Bahasa & Kalimat',
+            'ide-pokok-ringkasan' => 'Ide Pokok & Ringkasan',
+        ],
+        'Bahasa Inggris' => [
+            'vocabulary' => 'Vocabulary',
+            'grammar-structure' => 'Grammar & Structure',
+            'reading-comprehension' => 'Reading Comprehension',
+            'daily-expression' => 'Daily Expression & Dialog',
+        ],
+        'Bahasa Arab' => [
+            'mufradat' => 'Mufradat (Kosakata)',
+            'qawaid' => 'Tata Bahasa Arab',
+            'qiraah' => 'Membaca & Memahami Teks',
+            'hiwar' => 'Percakapan (Hiwar)',
+        ],
+        'Bahasa Jawa' => [
+            'unggah-ungguh' => 'Unggah-Ungguh Basa',
+            'aksara-jawa' => 'Aksara Jawa',
+            'kawruh-basa' => 'Kosakata & Kawruh Basa',
+            'wacan-sastra' => 'Pemahaman Bacaan & Sastra',
+        ],
+        'IPAS & Sains' => [
+            'makhluk-hidup' => 'Makhluk Hidup & Ekosistem',
+            'benda-energi' => 'Wujud Benda & Energi',
+            'bumi-alam' => 'Bumi, Cuaca & Tata Surya',
+            'sosial-budaya' => 'Lingkungan Sosial & Budaya',
+        ],
+        'PAI & Akidah' => [
+            'alquran-hadits' => "Al-Qur'an, Surat & Hadits",
+            'aqidah-rukun' => 'Aqidah & Rukun Iman/Islam',
+            'fiqih-ibadah' => 'Ibadah & Doa Harian',
+            'akhlak-keteladanan' => 'Akhlak & Kisah Keteladanan',
+        ],
+        'Pendidikan Pancasila' => [
+            'nilai-pancasila' => 'Nilai & Simbol Pancasila',
+            'aturan-norma' => 'Aturan, Hak & Kewajiban',
+            'kebhinekaan' => 'Keragaman & Persatuan',
+        ],
+        'Informatika / TIK' => [
+            'perangkat-dasar' => 'Perangkat Keras & Lunak',
+            'logika-algoritma' => 'Logika & Berpikir Komputasional',
+            'keamanan-digital' => 'Etika & Keamanan Digital',
+        ],
+        'PJOK' => [
+            'gerak-dasar' => 'Gerak Dasar & Kebugaran',
+            'olahraga-permainan' => 'Permainan & Olahraga',
+            'kesehatan-kebersihan' => 'Kesehatan & Kebersihan Diri',
+        ],
+        'Seni & Budaya' => [
+            'seni-rupa' => 'Unsur & Karya Seni Rupa',
+            'seni-musik-tari' => 'Seni Musik, Tari & Daerah',
+        ],
+        'TK Numerasi & Logika' => [
+            'menghitung-angka' => 'Menghitung & Konsep Angka',
+            'penjumlahan-pengurangan' => 'Penjumlahan & Pengurangan Awal',
+            'pola-urutan' => 'Pola & Urutan',
+            'perbandingan-ukuran' => 'Perbandingan Jumlah & Ukuran',
+            'bentuk-posisi' => 'Bentuk Geometri, Warna & Posisi',
+        ],
+        'TK Literasi & Umum' => [
+            'huruf-kata' => 'Mengenal Huruf & Melengkapi Kata',
+            'budi-pekerti' => 'Budi Pekerti & Kebiasaan Baik',
+            'doa-hafalan' => 'Doa Harian, Hadits & Surat Pendek',
+            'pengetahuan-sekitar' => 'Pengetahuan Alam & Sekitar',
+        ],
+    ];
+}
+
+function normalizeCompetencySubject(string $raw): string {
+    $s = mb_strtolower(trim($raw));
+    if ($s === '') return '';
+    $exact = [
+        'pai' => 'PAI & Akidah',
+        'akidah akhlak' => 'PAI & Akidah',
+        'agama & hafalan' => 'TK Literasi & Umum',
+        'budi pekerti' => 'TK Literasi & Umum',
+        'pengetahuan umum' => 'TK Literasi & Umum',
+        'membaca & huruf' => 'TK Literasi & Umum',
+        'membaca & kata' => 'TK Literasi & Umum',
+        'pendidikan pancasila' => 'Pendidikan Pancasila',
+        'pp' => 'Pendidikan Pancasila',
+        'bahasa indonesia' => 'Bahasa Indonesia',
+        'b. indonesia' => 'Bahasa Indonesia',
+        'matematika' => 'Matematika',
+        'ipas' => 'IPAS & Sains',
+        'sains & alam' => 'IPAS & Sains',
+        'science cambridge' => 'IPAS & Sains',
+        'bahasa jawa' => 'Bahasa Jawa',
+        'basa jawa' => 'Bahasa Jawa',
+        'b. jawa' => 'Bahasa Jawa',
+        'bahasa arab' => 'Bahasa Arab',
+        'b. arab' => 'Bahasa Arab',
+        'bahasa inggris' => 'Bahasa Inggris',
+        'b. inggris' => 'Bahasa Inggris',
+        'english reguler' => 'Bahasa Inggris',
+        'english cambridge' => 'Bahasa Inggris',
+        'icp (tik)' => 'Informatika / TIK',
+        'icp' => 'Informatika / TIK',
+        'ict' => 'Informatika / TIK',
+        'informatika' => 'Informatika / TIK',
+        'pjok' => 'PJOK',
+        'sbdp (seni rupa)' => 'Seni & Budaya',
+        'sbdb' => 'Seni & Budaya',
+        'seni budaya' => 'Seni & Budaya',
+        'seni rupa' => 'Seni & Budaya',
+    ];
+    if (isset($exact[$s])) return $exact[$s];
+    if (preg_match('/berhitung|hitung|angka|jumlah|urutan|ukuran|dimensi|geometri|warna|posisi|kognitif|pola|logika|numerasi|penjumlahan|pengurangan|banyak & sedikit|tantangan campuran/', $s)) {
+        return 'TK Numerasi & Logika';
+    }
+    return trim($raw);
+}
+
+function slugifyTag(string $text): string {
+    $s = strtolower(trim($text));
+    $s = (string)preg_replace('/[^a-z0-9]+/', '-', $s);
+    $s = trim($s, '-');
+    return substr($s, 0, 64);
+}
+
+function seedDefaultCompetencyTags(PDO $pdo): void {
+    $chk = $pdo->prepare("SELECT value FROM settings WHERE key = 'competency_tags_seeded_v1'");
+    $chk->execute();
+    if ($chk->fetchColumn() === '1') return;
+
+    $ins = $pdo->prepare("
+        INSERT OR IGNORE INTO competency_tags (subject, slug, label, is_active, sort_order)
+        VALUES (?, ?, ?, 1, ?)
+    ");
+    foreach (defaultCompetencyDictionary() as $subject => $tags) {
+        $order = 1;
+        foreach ($tags as $slug => $label) {
+            $ins->execute([$subject, $slug, $label, $order]);
+            $order++;
+        }
+    }
+    $pdo->prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('competency_tags_seeded_v1', '1')")->execute();
 }
 
 try {
@@ -1898,6 +2061,107 @@ try {
         $st->execute([$hash]);
         logActivity($pdo, 'parent_change_reg_pin', 'Orang Tua', '', 'Pengaturan PIN Daftar', 'Mengubah PIN halaman Daftar Nama umum');
         jsonOut(['ok' => true]);
+    }
+
+    // 14. PARENT COMPETENCY TAGS (E01 DICTIONARY CRUD)
+    if ($action === 'parent_competency_tags' && $method === 'GET') {
+        requireParent($appSecret);
+        $subjectFilter = trim((string)($_GET['subject'] ?? ''));
+        if ($subjectFilter !== '') {
+            $st = $pdo->prepare("
+                SELECT id, subject, slug, label, is_active, sort_order, created_at
+                FROM competency_tags
+                WHERE subject = ?
+                ORDER BY sort_order ASC, id ASC
+            ");
+            $st->execute([$subjectFilter]);
+            $tags = $st->fetchAll();
+        } else {
+            $tags = $pdo->query("
+                SELECT id, subject, slug, label, is_active, sort_order, created_at
+                FROM competency_tags
+                ORDER BY subject ASC, sort_order ASC, id ASC
+            ")->fetchAll();
+        }
+        $subjects = $pdo->query("SELECT DISTINCT subject FROM competency_tags ORDER BY subject ASC")->fetchAll(PDO::FETCH_COLUMN);
+        foreach (array_keys(defaultCompetencyDictionary()) as $defSubj) {
+            if (!in_array($defSubj, $subjects, true)) $subjects[] = $defSubj;
+        }
+        sort($subjects, SORT_NATURAL | SORT_FLAG_CASE);
+        jsonOut(['tags' => $tags, 'subjects' => array_values($subjects)]);
+    }
+
+    if ($action === 'parent_save_competency_tag' && $method === 'POST') {
+        requireParent($appSecret);
+        $b = getJsonBody();
+        $tagId = (int)($b['id'] ?? 0);
+        $subjectRaw = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', (string)($b['subject'] ?? '')) ?? '');
+        $subject = normalizeCompetencySubject($subjectRaw);
+        $label = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', (string)($b['label'] ?? '')) ?? '');
+        $slugInput = trim((string)($b['slug'] ?? ''));
+        $slug = slugifyTag($slugInput !== '' ? $slugInput : $label);
+
+        if ($subject === '' || mb_strlen($subject) < 2 || mb_strlen($subject) > 60) {
+            jsonOut(['error' => 'Mata pelajaran tag wajib diisi (2–60 karakter)'], 400);
+        }
+        if ($label === '' || mb_strlen($label) < 2 || mb_strlen($label) > 80) {
+            jsonOut(['error' => 'Label tag kompetensi wajib diisi (2–80 karakter)'], 400);
+        }
+        if ($slug === '' || strlen($slug) < 2) {
+            jsonOut(['error' => 'Slug tag harus berisi huruf atau angka ASCII minimal 2 karakter'], 400);
+        }
+
+        if ($tagId > 0) {
+            $ex = $pdo->prepare("SELECT id FROM competency_tags WHERE id = ?");
+            $ex->execute([$tagId]);
+            if (!$ex->fetchColumn()) jsonOut(['error' => 'Tag kompetensi tidak ditemukan'], 404);
+
+            $dup = $pdo->prepare("SELECT id FROM competency_tags WHERE subject = ? AND slug = ? AND id != ? LIMIT 1");
+            $dup->execute([$subject, $slug, $tagId]);
+            if ($dup->fetchColumn()) jsonOut(['error' => "Tag \"{$slug}\" sudah ada pada {$subject}"], 409);
+
+            $upd = $pdo->prepare("UPDATE competency_tags SET subject = ?, slug = ?, label = ? WHERE id = ?");
+            $upd->execute([$subject, $slug, $label, $tagId]);
+            logActivity($pdo, 'parent_competency_tag', 'Orang Tua', $subject, 'Kamus Tag Kompetensi', "Perbarui tag: {$label} ({$slug})");
+        } else {
+            $dup = $pdo->prepare("SELECT id FROM competency_tags WHERE subject = ? AND slug = ? LIMIT 1");
+            $dup->execute([$subject, $slug]);
+            if ($dup->fetchColumn()) jsonOut(['error' => "Tag \"{$slug}\" sudah ada pada {$subject}"], 409);
+
+            $maxStmt = $pdo->prepare("SELECT COALESCE(MAX(sort_order), 0) FROM competency_tags WHERE subject = ?");
+            $maxStmt->execute([$subject]);
+            $nextOrder = ((int)$maxStmt->fetchColumn()) + 1;
+
+            $ins = $pdo->prepare("
+                INSERT INTO competency_tags (subject, slug, label, is_active, sort_order)
+                VALUES (?, ?, ?, 1, ?)
+            ");
+            $ins->execute([$subject, $slug, $label, $nextOrder]);
+            $tagId = (int)$pdo->lastInsertId();
+            logActivity($pdo, 'parent_competency_tag', 'Orang Tua', $subject, 'Kamus Tag Kompetensi', "Tambah tag: {$label} ({$slug})");
+        }
+
+        $rowStmt = $pdo->prepare("SELECT id, subject, slug, label, is_active, sort_order, created_at FROM competency_tags WHERE id = ?");
+        $rowStmt->execute([$tagId]);
+        jsonOut(['ok' => true, 'tag' => $rowStmt->fetch()]);
+    }
+
+    if ($action === 'parent_toggle_competency_tag' && $method === 'POST') {
+        requireParent($appSecret);
+        $b = getJsonBody();
+        $tagId = (int)($b['id'] ?? 0);
+        $isActive = !empty($b['is_active']) ? 1 : 0;
+
+        $st = $pdo->prepare("SELECT id, subject, slug, label FROM competency_tags WHERE id = ?");
+        $st->execute([$tagId]);
+        $tag = $st->fetch();
+        if (!$tag) jsonOut(['error' => 'Tag kompetensi tidak ditemukan'], 404);
+
+        $upd = $pdo->prepare("UPDATE competency_tags SET is_active = ? WHERE id = ?");
+        $upd->execute([$isActive, $tagId]);
+        $stateText = $isActive ? 'Mengaktifkan' : 'Menonaktifkan';
+        logActivity($pdo, 'parent_competency_tag', 'Orang Tua', (string)$tag['subject'], 'Kamus Tag Kompetensi', "{$stateText} tag: {$tag['label']} ({$tag['slug']})");
+        jsonOut(['ok' => true, 'id' => $tagId, 'is_active' => $isActive]);
     }
 
     jsonOut(['error' => 'Endpoint tidak dikenal'], 404);

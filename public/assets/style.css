@@ -3096,6 +3096,19 @@ table.data-table th {
 .parent-panel .parent-summary-item small { overflow: hidden; color: #718295; font-size: 11.5px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 .parent-panel .parent-summary-empty { padding: 13px; border-radius: 10px; background: #f4f8fa; color: #64748b; font-weight: 700; }
 .parent-panel .parent-results-more { margin-top: 14px; }
+.ctag-count-pill { padding: 4px 10px; border-radius: 999px; background: #e8f4f7; color: #126980; font-size: 12px; font-weight: 800; }
+.ctag-add-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.ctag-filter-select { width: auto; min-width: 200px; max-width: 100%; padding: 8px 12px; font-size: 13px; }
+#ctag-list-wrap { display: grid; gap: 8px; max-height: 360px; overflow-y: auto; padding-right: 2px; }
+.ctag-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border: 1px solid #dce5ed; border-radius: 12px; background: #fbfdfe; }
+.ctag-row.is-inactive { opacity: 0.72; background: #f8fafc; }
+.ctag-row-info { min-width: 0; }
+.ctag-row-title { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; font-size: 13.5px; color: #18364d; }
+.ctag-row-meta { margin-top: 3px; color: #64748b; font-size: 12px; font-weight: 700; }
+.ctag-row-meta code { padding: 1px 6px; border-radius: 6px; background: #eef2f7; color: #334155; font-size: 11.5px; }
+.ctag-status { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+.ctag-status.is-on { background: #e7f6dc; color: #245d08; }
+.ctag-status.is-off { background: #eef2f7; color: #5b6b7f; }
 
 @media (max-width: 900px) {
   .parent-panel .parent-workspace { grid-template-columns: 1fr; gap: 14px; }
@@ -3105,6 +3118,8 @@ table.data-table th {
 @media (max-width: 700px) {
   .parent-panel .parent-metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .parent-panel .parent-dashboard-grid { grid-template-columns: 1fr; }
+  .ctag-add-grid { grid-template-columns: 1fr; }
+  .ctag-filter-select { width: 100%; }
 }
 @media (max-width: 520px) {
   .parent-panel .parent-intro { flex-direction: column; align-items: stretch; }
