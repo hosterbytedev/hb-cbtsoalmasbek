@@ -9,6 +9,11 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.2.3] - 2026-12-03
+
+### Ditambahkan
+- Menampilkan info **Versi** dan **Pembaruan terakhir** secara ringkas di bagian bawah halaman beranda serta panel orang tua (`public/index.php` sebagai sumber tunggal metadata build).
+
 ## [v1.2.2] - 2026-12-03
 
 ### Diperbarui

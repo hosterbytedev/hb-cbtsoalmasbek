@@ -9,7 +9,9 @@ if (preg_match('#/daftarnama/$#i', $reqPath)) {
     header('Location: ' . $target, true, 302);
     exit;
 }
-$v = '20261203-02';
+$appVersion = 'v1.2.3';
+$appLastUpdated = '3 Des 2026, 03:59 WIB';
+$v = '20261203-03';
 ?><!DOCTYPE html>
 <html lang="id">
 <head>
@@ -23,7 +25,7 @@ $v = '20261203-02';
   <link rel="stylesheet" href="assets/style.css?v=<?= $v ?>">
 </head>
 <body>
-  <div id="app" class="app-shell">
+  <div id="app" class="app-shell" data-version="<?= htmlspecialchars($appVersion, ENT_QUOTES, 'UTF-8') ?>" data-updated="<?= htmlspecialchars($appLastUpdated, ENT_QUOTES, 'UTF-8') ?>">
     <div class="loading-screen">
       <div class="spinner"></div>
       <p>Memuat CBT 3R...</p>

@@ -2762,6 +2762,15 @@ table.data-table th {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.app-build-footer {
+  margin-top: 10px;
+  text-align: center;
+  color: #5b6b7f;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.4;
+}
+.parent-panel .app-build-footer { margin-top: 18px; }
 .home-empty { text-align: center; font-weight: 800; }
 @media (max-width: 640px) {
   .home-screen .hero-box h1 { font-size: 21px; }

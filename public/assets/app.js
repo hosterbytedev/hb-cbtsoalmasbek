@@ -8,6 +8,10 @@
   const appEl = document.getElementById('app');
   const modalRoot = document.getElementById('modal-root');
   const confettiLayer = document.getElementById('confetti-layer');
+  const APP_META = {
+    version: appEl?.dataset?.version || '',
+    updated: appEl?.dataset?.updated || '',
+  };
 
   const state = {
     soundAllowed: false, // controlled by Parent Mode (default DISABLED)
@@ -333,6 +337,14 @@
     }
   }
 
+  function renderBuildMetaFooter() {
+    if (!APP_META.version && !APP_META.updated) return '';
+    const parts = [];
+    if (APP_META.version) parts.push(`Versi ${esc(APP_META.version)}`);
+    if (APP_META.updated) parts.push(`Pembaruan terakhir: ${esc(APP_META.updated)}`);
+    return `<footer class="app-build-footer" aria-label="Informasi versi aplikasi">${parts.join(' · ')}</footer>`;
+  }
+
   function renderTopbar(showHomeBtn = false, parentMode = false) {
     return `
       <header class="topbar">
@@ -449,6 +461,7 @@
             <span>Belum ada namamu?</span>
             <button type="button" class="home-register-link" onclick="window.__cbt.go('#/daftarnama')">📝 Daftar Nama Baru</button>
           </div>
+          ${renderBuildMetaFooter()}
         </main>
       `;
       const homeMain = appEl.querySelector('.home-screen');
@@ -1597,6 +1610,7 @@
               <div id="parent-tab-body"></div>
             </section>
           </div>
+          ${renderBuildMetaFooter()}
         </main>
       `;
 
