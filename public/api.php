@@ -512,33 +512,23 @@ try {
     $action = $_GET['action'] ?? '';
     $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
-    // 1. HOME: List children + summary stats + grades
+    // 1. HOME: List children + grades (public picker metadata only)
     if ($action === 'home') {
         $children = $pdo->query("
-            SELECT c.*,
-                COALESCE(g.name, c.active_grade_label) AS grade_name,
-                (SELECT COUNT(DISTINCT e.id) FROM exams e JOIN grades gr ON e.grade_id = gr.id WHERE (gr.id = c.grade_id OR gr.child_id = c.id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = gr.id)) AND e.is_published = 1) AS exam_count,
-                (SELECT COUNT(*) FROM attempts a WHERE a.child_id = c.id) AS attempts_count,
-                (SELECT COALESCE(SUM(a.stars), 0) FROM attempts a WHERE a.child_id = c.id) AS total_stars,
-                (SELECT COALESCE(ROUND(AVG(a.score)), 0) FROM attempts a WHERE a.child_id = c.id) AS avg_score
+            SELECT c.id, c.slug, c.name, c.avatar_emoji, c.theme_color, c.theme_dark,
+                   c.grade_id, c.active_grade_label, c.is_tk,
+                   COALESCE(g.name, c.active_grade_label) AS grade_name
             FROM children c
             LEFT JOIN grades g ON c.grade_id = g.id
             ORDER BY c.sort_order ASC, c.id ASC
         ")->fetchAll();
-        $children = attachChildExtraGrades($pdo, $children);
         $grades = $pdo->query("
-            SELECT g.*,
-                COALESCE(oc.school, '') AS owner_school,
-                (SELECT COUNT(DISTINCT c.id) FROM children c WHERE c.grade_id = g.id OR c.id = g.child_id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = g.id)) AS student_count,
-                (SELECT COUNT(*) FROM exams e WHERE e.grade_id = g.id AND e.is_published = 1) AS exam_count
-            FROM grades g
-            LEFT JOIN children oc ON oc.id = g.child_id
-            ORDER BY g.sort_order ASC, g.id ASC
+            SELECT id, name
+            FROM grades
+            ORDER BY sort_order ASC, id ASC
         ")->fetchAll();
         // Public picker only needs nicknames and display metadata. Keep full identities in parent endpoints.
-        $homeGradeKeys = array_fill_keys(['id', 'name'], true);
         $children = array_map('publicChildProfile', $children);
-        $grades = array_map(static fn(array $g): array => array_intersect_key($g, $homeGradeKeys), $grades);
         jsonOut(['children' => $children, 'grades' => $grades, 'sound_enabled' => isSoundEnabled($pdo)]);
     }
 

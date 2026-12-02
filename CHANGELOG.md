@@ -9,6 +9,11 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.2.2] - 2026-12-03
+
+### Diperbarui
+- Menyederhanakan query endpoint `home` di `public/api.php` agar langsung memilih field publik minimal tanpa subquery statistik, join sekolah, dan pembacaan `child_grades` yang tidak terpakai pada beranda.
+
 ## [v1.2.1] - 2026-12-03
 
 ### Diperbarui
