@@ -140,6 +140,14 @@ function initSchema(PDO $pdo): void {
             device_info TEXT NOT NULL DEFAULT '',
             user_agent TEXT NOT NULL DEFAULT ''
         );
+        CREATE TABLE IF NOT EXISTS child_grades (
+            child_id INTEGER NOT NULL,
+            grade_id INTEGER NOT NULL,
+            created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY (child_id, grade_id),
+            FOREIGN KEY (child_id) REFERENCES children(id) ON DELETE CASCADE,
+            FOREIGN KEY (grade_id) REFERENCES grades(id) ON DELETE CASCADE
+        );
     ");
 
     // Non-destructive column migrations for existing DBs
@@ -180,6 +188,15 @@ function initSchema(PDO $pdo): void {
         $hash = hash('sha256', 'cbt3r-pin:2026');
         $ins = $pdo->prepare("INSERT INTO settings (key, value) VALUES ('parent_pin_hash', ?)");
         $ins->execute([$hash]);
+    }
+
+    // Default public registration PIN (anti-bot gate): 0102
+    $regStmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'register_pin_hash'");
+    $regStmt->execute();
+    if (!$regStmt->fetch()) {
+        $regHash = hash('sha256', 'cbt3r-reg-pin:0102');
+        $insReg = $pdo->prepare("INSERT INTO settings (key, value) VALUES ('register_pin_hash', ?)");
+        $insReg->execute([$regHash]);
     }
 
     // Default child sound: disabled (0)
@@ -334,6 +351,144 @@ function requireParent(string $secret): void {
     }
 }
 
+function createChildProfile(PDO $pdo, array $b, bool $rejectDuplicate = false): array {
+    $name = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', (string)($b['name'] ?? '')) ?? '');
+    $fullNameRaw = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', (string)($b['full_name'] ?? '')) ?? '');
+    $fullName = $fullNameRaw !== '' ? $fullNameRaw : $name;
+    $school = trim(preg_replace('/[\x00-\x1F\x7F]+/u', '', (string)($b['school'] ?? '')) ?? '');
+    $gradeId = (int)($b['grade_id'] ?? 0);
+    $avatar = trim((string)($b['avatar_emoji'] ?? '🌟')) ?: '🌟';
+    if (strlen($avatar) > 16) $avatar = '🌟';
+
+    $colorPairs = [
+        '#1CB0F6' => '#1899D6',
+        '#58CC02' => '#46A302',
+        '#FFC800' => '#E5B400',
+        '#CE82FF' => '#A55EEA',
+        '#FF9600' => '#E07D00',
+        '#FF4B4B' => '#D32F2F',
+        '#20C997' => '#0CA678',
+        '#2B70C9' => '#1D56A3',
+        '#FF66B2' => '#DB4690',
+    ];
+    $colorInput = strtoupper(trim((string)($b['theme_color'] ?? '#1CB0F6')));
+    $color = isset($colorPairs[$colorInput]) ? $colorInput : '#1CB0F6';
+    $colorDark = $colorPairs[$color];
+    $isTk = !empty($b['is_tk']) ? 1 : 0;
+
+    if ($name === '' || mb_strlen($name) < 2 || mb_strlen($name) > 30) {
+        jsonOut(['error' => 'Nama panggilan wajib diisi (2–30 karakter)'], 400);
+    }
+    if (mb_strlen($fullName) > 80) $fullName = mb_substr($fullName, 0, 80);
+    if (mb_strlen($school) > 80) $school = mb_substr($school, 0, 80);
+    if ($gradeId <= 0) jsonOut(['error' => 'Jenjang/kelas wajib dipilih'], 400);
+
+    $gStmt = $pdo->prepare("SELECT name FROM grades WHERE id = ?");
+    $gStmt->execute([$gradeId]);
+    $gradeName = (string)$gStmt->fetchColumn();
+    if ($gradeName === '') jsonOut(['error' => 'Jenjang tidak ditemukan'], 404);
+
+    if ($rejectDuplicate) {
+        $dupStmt = $pdo->prepare("SELECT id FROM children WHERE grade_id = ? AND LOWER(TRIM(name)) = LOWER(?) LIMIT 1");
+        $dupStmt->execute([$gradeId, $name]);
+        if ($dupStmt->fetchColumn()) {
+            jsonOut(['error' => "Nama panggilan \"{$name}\" sudah terdaftar di {$gradeName}. Gunakan nama lain atau tambahkan inisial."], 409);
+        }
+    }
+
+    $baseSlug = strtolower((string)preg_replace('/[^a-z0-9]+/i', '-', $name));
+    $baseSlug = trim($baseSlug, '-');
+    if ($baseSlug === '') $baseSlug = 'anak';
+    $slug = $baseSlug;
+    $idx = 2;
+    while (true) {
+        $chk = $pdo->prepare("SELECT id FROM children WHERE slug = ?");
+        $chk->execute([$slug]);
+        if (!$chk->fetch()) break;
+        $slug = $baseSlug . '-' . $idx;
+        $idx++;
+    }
+
+    $maxSort = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM children")->fetchColumn();
+    $ins = $pdo->prepare("
+        INSERT INTO children (slug, name, full_name, school, avatar_emoji, theme_color, theme_dark, active_grade_label, is_tk, sort_order, grade_id)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    ");
+    $ins->execute([
+        $slug, $name, $fullName, $school, $avatar, $color, $colorDark, $gradeName, $isTk, $maxSort + 1, $gradeId
+    ]);
+    $childId = (int)$pdo->lastInsertId();
+
+    return [
+        'id' => $childId,
+        'slug' => $slug,
+        'name' => $name,
+        'grade_id' => $gradeId,
+        'grade_name' => $gradeName,
+        'is_tk' => $isTk,
+    ];
+}
+
+function syncChildExtraGrades(PDO $pdo, int $childId, int $primaryGradeId, $rawExtraIds): array {
+    if (!is_array($rawExtraIds)) {
+        return [];
+    }
+    $cleanIds = [];
+    foreach ($rawExtraIds as $gid) {
+        $id = (int)$gid;
+        if ($id > 0 && $id !== $primaryGradeId && !in_array($id, $cleanIds, true)) {
+            $cleanIds[] = $id;
+        }
+    }
+    $validIds = [];
+    if (!empty($cleanIds)) {
+        $placeholders = implode(',', array_fill(0, count($cleanIds), '?'));
+        $chk = $pdo->prepare("SELECT id FROM grades WHERE id IN ({$placeholders})");
+        $chk->execute($cleanIds);
+        $validIds = array_map('intval', $chk->fetchAll(PDO::FETCH_COLUMN));
+    }
+    $pdo->prepare("DELETE FROM child_grades WHERE child_id = ?")->execute([$childId]);
+    if (!empty($validIds)) {
+        $ins = $pdo->prepare("INSERT OR IGNORE INTO child_grades (child_id, grade_id) VALUES (?, ?)");
+        foreach ($validIds as $gid) {
+            $ins->execute([$childId, $gid]);
+        }
+    }
+    return $validIds;
+}
+
+function attachChildExtraGrades(PDO $pdo, array $children): array {
+    if (empty($children)) return $children;
+    $rows = $pdo->query("
+        SELECT cg.child_id, cg.grade_id, g.name AS grade_name
+        FROM child_grades cg
+        JOIN grades g ON g.id = cg.grade_id
+        ORDER BY g.sort_order ASC, g.id ASC
+    ")->fetchAll();
+    $byChild = [];
+    foreach ($rows as $r) {
+        $cid = (int)$r['child_id'];
+        $gid = (int)$r['grade_id'];
+        if ($cid <= 0 || $gid <= 0) continue;
+        $byChild[$cid][] = ['id' => $gid, 'name' => (string)$r['grade_name']];
+    }
+    foreach ($children as &$c) {
+        $cid = (int)$c['id'];
+        $primaryId = (int)($c['grade_id'] ?? 0);
+        $extras = array_values(array_filter($byChild[$cid] ?? [], fn($x) => $x['id'] !== $primaryId));
+        $c['extra_grade_ids'] = array_map(fn($x) => $x['id'], $extras);
+        $c['extra_grade_names'] = array_map(fn($x) => $x['name'], $extras);
+    }
+    unset($c);
+    return $children;
+}
+
+function publicChildProfile(array $child): array {
+    static $keys = null;
+    $keys ??= array_fill_keys(['id', 'slug', 'name', 'avatar_emoji', 'theme_color', 'theme_dark', 'grade_id', 'active_grade_label', 'grade_name', 'is_tk'], true);
+    return array_intersect_key($child, $keys);
+}
+
 function questionReviewRows(array $questions, array $answers): array {
     $review = [];
     foreach ($questions as $q) {
@@ -362,7 +517,7 @@ try {
         $children = $pdo->query("
             SELECT c.*,
                 COALESCE(g.name, c.active_grade_label) AS grade_name,
-                (SELECT COUNT(*) FROM exams e JOIN grades gr ON e.grade_id = gr.id WHERE (gr.id = c.grade_id OR gr.child_id = c.id) AND e.is_published = 1) AS exam_count,
+                (SELECT COUNT(DISTINCT e.id) FROM exams e JOIN grades gr ON e.grade_id = gr.id WHERE (gr.id = c.grade_id OR gr.child_id = c.id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = gr.id)) AND e.is_published = 1) AS exam_count,
                 (SELECT COUNT(*) FROM attempts a WHERE a.child_id = c.id) AS attempts_count,
                 (SELECT COALESCE(SUM(a.stars), 0) FROM attempts a WHERE a.child_id = c.id) AS total_stars,
                 (SELECT COALESCE(ROUND(AVG(a.score)), 0) FROM attempts a WHERE a.child_id = c.id) AS avg_score
@@ -370,13 +525,20 @@ try {
             LEFT JOIN grades g ON c.grade_id = g.id
             ORDER BY c.sort_order ASC, c.id ASC
         ")->fetchAll();
+        $children = attachChildExtraGrades($pdo, $children);
         $grades = $pdo->query("
             SELECT g.*,
-                (SELECT COUNT(*) FROM children c WHERE c.grade_id = g.id OR c.id = g.child_id) AS student_count,
+                COALESCE(oc.school, '') AS owner_school,
+                (SELECT COUNT(DISTINCT c.id) FROM children c WHERE c.grade_id = g.id OR c.id = g.child_id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = g.id)) AS student_count,
                 (SELECT COUNT(*) FROM exams e WHERE e.grade_id = g.id AND e.is_published = 1) AS exam_count
             FROM grades g
+            LEFT JOIN children oc ON oc.id = g.child_id
             ORDER BY g.sort_order ASC, g.id ASC
         ")->fetchAll();
+        // Public picker only needs nicknames and display metadata. Keep full identities in parent endpoints.
+        $homeGradeKeys = array_fill_keys(['id', 'name'], true);
+        $children = array_map('publicChildProfile', $children);
+        $grades = array_map(static fn(array $g): array => array_intersect_key($g, $homeGradeKeys), $grades);
         jsonOut(['children' => $children, 'grades' => $grades, 'sound_enabled' => isSoundEnabled($pdo)]);
     }
 
@@ -392,13 +554,17 @@ try {
         $targetGradeId = (int)($child['grade_id'] ?? 0);
         $gStmt = $pdo->prepare("
             SELECT g.*,
+                COALESCE(oc.school, '') AS owner_school,
+                COALESCE(oc.name, '') AS owner_name,
+                CASE WHEN g.id = ? THEN 1 ELSE 0 END AS is_primary,
                 (SELECT COUNT(*) FROM exams e WHERE e.grade_id = g.id AND e.is_published = 1) AS exam_count,
                 (SELECT COUNT(DISTINCT a.exam_id) FROM attempts a JOIN exams e ON a.exam_id = e.id WHERE e.grade_id = g.id AND a.child_id = ?) AS completed_exams
             FROM grades g
-            WHERE g.id = ? OR g.child_id = ?
-            ORDER BY g.is_active DESC, g.sort_order ASC, g.id DESC
+            LEFT JOIN children oc ON oc.id = g.child_id
+            WHERE g.id = ? OR g.child_id = ? OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = ? AND cg.grade_id = g.id)
+            ORDER BY is_primary DESC, g.is_active DESC, g.sort_order ASC, g.id DESC
         ");
-        $gStmt->execute([$child['id'], $targetGradeId, $child['id']]);
+        $gStmt->execute([$targetGradeId, $child['id'], $targetGradeId, $child['id'], $child['id']]);
         $grades = $gStmt->fetchAll();
 
         $statStmt = $pdo->prepare("
@@ -427,12 +593,71 @@ try {
         $recStmt->execute([$child['id']]);
         $recent = $recStmt->fetchAll();
 
+        $publicGradeKeys = array_fill_keys(['id', 'name', 'academic_year', 'is_primary', 'exam_count', 'completed_exams'], true);
         jsonOut([
-            'child' => $child,
-            'grades' => $grades,
+            'child' => publicChildProfile($child),
+            'grades' => array_map(static fn(array $g): array => array_intersect_key($g, $publicGradeKeys), $grades),
             'stats' => $stats,
             'recent_attempts' => $recent,
         ]);
+    }
+
+    // Completed work is readable from the child's own profile, one page at a time.
+    if ($action === 'child_attempts') {
+        $slug = trim((string)($_GET['slug'] ?? ''));
+        $childStmt = $pdo->prepare('SELECT id, slug, name, avatar_emoji, is_tk FROM children WHERE slug = ?');
+        $childStmt->execute([$slug]);
+        $child = $childStmt->fetch();
+        if (!$child) jsonOut(['error' => 'Profil anak tidak ditemukan'], 404);
+
+        $beforeId = max(0, (int)($_GET['before_id'] ?? 0));
+        $totalStmt = $pdo->prepare('SELECT COUNT(*) FROM attempts WHERE child_id = ?');
+        $totalStmt->execute([(int)$child['id']]);
+        $total = (int)$totalStmt->fetchColumn();
+        $attemptStmt = $pdo->prepare("
+            SELECT a.id, a.exam_id, a.score, a.stars, a.correct_count, a.wrong_count,
+                   a.total_questions, a.mode, a.duration_seconds, a.finished_at,
+                   e.title AS exam_title, e.subject, g.name AS grade_name
+            FROM attempts a
+            JOIN exams e ON a.exam_id = e.id
+            JOIN grades g ON e.grade_id = g.id
+            WHERE a.child_id = ? AND (? = 0 OR a.id < ?)
+            ORDER BY a.id DESC LIMIT 21
+        ");
+        $attemptStmt->bindValue(1, (int)$child['id'], PDO::PARAM_INT);
+        $attemptStmt->bindValue(2, $beforeId, PDO::PARAM_INT);
+        $attemptStmt->bindValue(3, $beforeId, PDO::PARAM_INT);
+        $attemptStmt->execute();
+        $rows = $attemptStmt->fetchAll();
+        $hasMore = count($rows) > 20;
+        jsonOut(['child' => $child, 'total' => $total, 'attempts' => array_slice($rows, 0, 20), 'has_more' => $hasMore]);
+    }
+
+    if ($action === 'child_attempt_detail') {
+        $slug = trim((string)($_GET['slug'] ?? ''));
+        $attemptId = (int)($_GET['attempt_id'] ?? 0);
+        $st = $pdo->prepare("
+            SELECT a.*, c.name AS child_name, c.avatar_emoji, e.title AS exam_title,
+                   e.subject, g.name AS grade_name
+            FROM attempts a
+            JOIN children c ON a.child_id = c.id
+            JOIN exams e ON a.exam_id = e.id
+            JOIN grades g ON e.grade_id = g.id
+            WHERE a.id = ? AND c.slug = ?
+        ");
+        $st->execute([$attemptId, $slug]);
+        $attempt = $st->fetch();
+        if (!$attempt) jsonOut(['error' => 'Riwayat jawaban tidak ditemukan'], 404);
+
+        $answers = json_decode((string)$attempt['answers_json'], true) ?: [];
+        $hasSavedReview = $attempt['review_snapshot_json'] !== '';
+        $qStmt = $pdo->prepare('SELECT * FROM questions WHERE exam_id = ? ORDER BY number ASC, id ASC');
+        $qStmt->execute([$attempt['exam_id']]);
+        $review = $hasSavedReview
+            ? (json_decode((string)$attempt['review_snapshot_json'], true) ?: [])
+            : questionReviewRows($qStmt->fetchAll(), $answers);
+        unset($attempt['answers_json'], $attempt['review_snapshot_json']);
+        jsonOut(['attempt' => $attempt, 'review' => $review, 'has_saved_review' => $hasSavedReview]);
     }
 
     // 3. GRADE EXAMS: List exams under a grade
@@ -471,8 +696,6 @@ try {
             $grade['child_id'] = $child['id'];
             $grade['child_slug'] = $child['slug'];
             $grade['child_name'] = $child['name'];
-            $grade['child_full_name'] = $child['full_name'];
-            $grade['child_school'] = $child['school'];
             $grade['avatar_emoji'] = $child['avatar_emoji'];
             $grade['theme_color'] = $child['theme_color'];
             $grade['theme_dark'] = $child['theme_dark'];
@@ -500,7 +723,7 @@ try {
         $eStmt->execute([$cid, $cid, $cid, $cid, $cid, $cid, $cid, $gradeId]);
         $exams = $eStmt->fetchAll();
 
-        jsonOut(['grade' => $grade, 'child' => $child, 'exams' => $exams]);
+        jsonOut(['grade' => $grade, 'child' => $child ? publicChildProfile($child) : null, 'exams' => $exams]);
     }
 
     // 4. EXAM DETAIL + QUESTIONS
@@ -594,7 +817,7 @@ try {
 
         jsonOut([
             'exam' => $exam,
-            'child' => $child,
+            'child' => publicChildProfile($child),
             'questions' => $questions,
             'history' => $history,
             'draft' => $draft,
@@ -898,7 +1121,7 @@ try {
         $children = $pdo->query("
             SELECT c.*,
                 COALESCE(g.name, c.active_grade_label) AS grade_name,
-                (SELECT COUNT(*) FROM exams e JOIN grades gr ON e.grade_id = gr.id WHERE (gr.id = c.grade_id OR gr.child_id = c.id) AND e.is_published = 1) AS exam_count,
+                (SELECT COUNT(DISTINCT e.id) FROM exams e JOIN grades gr ON e.grade_id = gr.id WHERE (gr.id = c.grade_id OR gr.child_id = c.id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = gr.id)) AND e.is_published = 1) AS exam_count,
                 (SELECT COUNT(*) FROM attempts a WHERE a.child_id = c.id) AS attempts_count,
                 (SELECT COALESCE(SUM(a.stars), 0) FROM attempts a WHERE a.child_id = c.id) AS total_stars,
                 (SELECT COALESCE(ROUND(AVG(a.score)), 0) FROM attempts a WHERE a.child_id = c.id) AS avg_score
@@ -906,15 +1129,23 @@ try {
             LEFT JOIN grades g ON c.grade_id = g.id
             ORDER BY c.sort_order ASC, c.id ASC
         ")->fetchAll();
+        $children = attachChildExtraGrades($pdo, $children);
         $grades = $pdo->query("
             SELECT g.*,
-                (SELECT COUNT(*) FROM children c WHERE c.grade_id = g.id OR c.id = g.child_id) AS student_count,
+                COALESCE(oc.school, '') AS owner_school,
+                (SELECT COUNT(DISTINCT c.id) FROM children c WHERE c.grade_id = g.id OR c.id = g.child_id OR EXISTS (SELECT 1 FROM child_grades cg WHERE cg.child_id = c.id AND cg.grade_id = g.id)) AS student_count,
                 (SELECT COUNT(*) FROM exams e WHERE e.grade_id = g.id AND e.is_published = 1) AS exam_count
             FROM grades g
+            LEFT JOIN children oc ON oc.id = g.child_id
             ORDER BY g.sort_order ASC, g.id ASC
         ")->fetchAll();
         $exams = $pdo->query("
-            SELECT e.*, g.name AS grade_name,
+            SELECT e.*, g.name AS grade_name, g.child_id AS child_id,
+                COALESCE(
+                    (SELECT GROUP_CONCAT(c2.name, ', ') FROM children c2 WHERE c2.grade_id = g.id),
+                    (SELECT c3.name FROM children c3 WHERE c3.id = g.child_id),
+                    g.name
+                ) AS child_name,
                 (SELECT COUNT(*) FROM questions q WHERE q.exam_id = e.id) AS question_count,
                 (SELECT COUNT(*) FROM attempts a WHERE a.exam_id = e.id) AS attempt_count,
                 (SELECT MAX(a.score) FROM attempts a WHERE a.exam_id = e.id) AS best_score,
@@ -949,6 +1180,111 @@ try {
         ]);
     }
 
+    // Parent overview counts use all attempts; the recent list is only a preview.
+    if ($action === 'parent_dashboard_summary') {
+        requireParent($appSecret);
+        $childStats = [];
+        foreach ($pdo->query('SELECT id FROM children')->fetchAll() as $row) {
+            $childStats[(int)$row['id']] = [
+                'completed_packages' => 0, 'attempts_count' => 0,
+                'review_packages' => 0, 'draft_count' => 0,
+                'last_score' => null, 'last_finished_at' => null,
+            ];
+        }
+        foreach ($pdo->query('SELECT child_id, COUNT(*) AS n FROM attempts GROUP BY child_id')->fetchAll() as $row) {
+            $id = (int)$row['child_id'];
+            if (isset($childStats[$id])) $childStats[$id]['attempts_count'] = (int)$row['n'];
+        }
+        $latest = $pdo->query("
+            SELECT a.id, a.child_id, a.exam_id, a.score, a.correct_count, a.wrong_count,
+                   a.total_questions, a.finished_at, c.name AS child_name, c.avatar_emoji,
+                   e.title AS exam_title, e.subject, g.name AS grade_name
+            FROM attempts a
+            JOIN (SELECT child_id, exam_id, MAX(id) AS id FROM attempts GROUP BY child_id, exam_id) last
+              ON last.id = a.id
+            JOIN children c ON c.id = a.child_id
+            JOIN exams e ON e.id = a.exam_id
+            JOIN grades g ON g.id = e.grade_id
+            ORDER BY a.id DESC
+        ")->fetchAll();
+        $reviewItems = [];
+        foreach ($latest as $a) {
+            $id = (int)$a['child_id'];
+            if (!isset($childStats[$id])) continue;
+            $childStats[$id]['completed_packages']++;
+            if ($childStats[$id]['last_score'] === null) {
+                $childStats[$id]['last_score'] = (int)$a['score'];
+                $childStats[$id]['last_finished_at'] = $a['finished_at'];
+            }
+            if ((int)$a['score'] < 80) {
+                $childStats[$id]['review_packages']++;
+                if (count($reviewItems) < 6) $reviewItems[] = $a;
+            }
+        }
+        foreach ($pdo->query('SELECT child_id, COUNT(*) AS n FROM drafts GROUP BY child_id')->fetchAll() as $row) {
+            $id = (int)$row['child_id'];
+            if (isset($childStats[$id])) $childStats[$id]['draft_count'] = (int)$row['n'];
+        }
+        $recent = $pdo->query("
+            SELECT a.id, a.child_id, a.score, a.correct_count, a.total_questions, a.finished_at,
+                   c.name AS child_name, c.avatar_emoji, e.title AS exam_title, e.subject
+            FROM attempts a
+            JOIN children c ON c.id = a.child_id
+            JOIN exams e ON e.id = a.exam_id
+            ORDER BY a.id DESC LIMIT 6
+        ")->fetchAll();
+        jsonOut([
+            'totals' => [
+                'children' => count($childStats),
+                'published_packages' => (int)$pdo->query('SELECT COUNT(*) FROM exams WHERE is_published = 1')->fetchColumn(),
+                'attempts' => array_sum(array_column($childStats, 'attempts_count')),
+                'drafts' => array_sum(array_column($childStats, 'draft_count')),
+                'review_packages' => array_sum(array_column($childStats, 'review_packages')),
+            ],
+            'children' => $childStats,
+            'review_items' => $reviewItems,
+            'recent_attempts' => $recent,
+        ]);
+    }
+
+    if ($action === 'parent_attempts') {
+        requireParent($appSecret);
+        $childId = max(0, (int)($_GET['child_id'] ?? 0));
+        $beforeId = max(0, (int)($_GET['before_id'] ?? 0));
+        $query = trim(mb_substr((string)($_GET['q'] ?? ''), 0, 100));
+        $from = "
+            FROM attempts a
+            JOIN children c ON c.id = a.child_id
+            JOIN exams e ON e.id = a.exam_id
+            JOIN grades g ON g.id = e.grade_id
+            WHERE 1 = 1
+        ";
+        if ($childId > 0) $from .= ' AND a.child_id = :child_id';
+        if ($query !== '') $from .= " AND lower(c.name || ' ' || g.name || ' ' || e.subject || ' ' || e.title || ' ' || a.finished_at) LIKE :query";
+        $bind = static function (PDOStatement $stmt) use ($childId, $query): void {
+            if ($childId > 0) $stmt->bindValue(':child_id', $childId, PDO::PARAM_INT);
+            if ($query !== '') $stmt->bindValue(':query', '%' . mb_strtolower($query) . '%', PDO::PARAM_STR);
+        };
+        $countStmt = $pdo->prepare('SELECT COUNT(*) ' . $from);
+        $bind($countStmt);
+        $countStmt->execute();
+        $total = (int)$countStmt->fetchColumn();
+
+        $pageFrom = $from . ($beforeId > 0 ? ' AND a.id < :before_id' : '');
+        $stmt = $pdo->prepare("
+            SELECT a.id, a.child_id, a.exam_id, a.mode, a.score, a.stars,
+                   a.correct_count, a.wrong_count, a.total_questions, a.duration_seconds,
+                   a.finished_at, c.name AS child_name, c.avatar_emoji,
+                   e.title AS exam_title, e.subject, g.name AS grade_name
+            {$pageFrom} ORDER BY a.id DESC LIMIT 21
+        ");
+        $bind($stmt);
+        if ($beforeId > 0) $stmt->bindValue(':before_id', $beforeId, PDO::PARAM_INT);
+        $stmt->execute();
+        $rows = $stmt->fetchAll();
+        jsonOut(['total' => $total, 'attempts' => array_slice($rows, 0, 20), 'has_more' => count($rows) > 20]);
+    }
+
     // 7B. PARENT ATTEMPT SNAPSHOT DETAIL (SEE WRONG & RIGHT ANSWERS)
     if ($action === 'parent_attempt_detail') {
         requireParent($appSecret);
@@ -966,13 +1302,14 @@ try {
         if (!$attempt) jsonOut(['error' => 'Data riwayat nilai tidak ditemukan'], 404);
 
         $answers = json_decode((string)$attempt['answers_json'], true) ?: [];
+        $hasSavedReview = $attempt['review_snapshot_json'] !== '';
         $qStmt = $pdo->prepare("SELECT * FROM questions WHERE exam_id = ? ORDER BY number ASC, id ASC");
         $qStmt->execute([$attempt['exam_id']]);
-        $review = $attempt['review_snapshot_json'] !== ''
+        $review = $hasSavedReview
             ? (json_decode((string)$attempt['review_snapshot_json'], true) ?: [])
             : questionReviewRows($qStmt->fetchAll(), $answers);
         unset($attempt['answers_json'], $attempt['review_snapshot_json']);
-        jsonOut(['attempt' => $attempt, 'review' => $review]);
+        jsonOut(['attempt' => $attempt, 'review' => $review, 'has_saved_review' => $hasSavedReview]);
     }
 
     // 7C. PARENT LIVE MONITOR (REAL-TIME ACTIVE DRAFTS WITH LIVE RIGHT/WRONG)
@@ -1089,58 +1426,68 @@ try {
     if ($action === 'parent_create_child' && $method === 'POST') {
         requireParent($appSecret);
         $b = getJsonBody();
-        $name = trim((string)($b['name'] ?? ''));
-        $fullName = trim((string)($b['full_name'] ?? $name));
-        $school = trim((string)($b['school'] ?? ''));
-        $gradeId = (int)($b['grade_id'] ?? 0);
-        $avatar = trim((string)($b['avatar_emoji'] ?? '🌟')) ?: '🌟';
-        $color = trim((string)($b['theme_color'] ?? '#1CB0F6')) ?: '#1CB0F6';
-        $isTk = !empty($b['is_tk']) ? 1 : 0;
+        $created = createChildProfile($pdo, $b, false);
+        $extraCount = 0;
+        if (array_key_exists('extra_grade_ids', $b)) {
+            $extraIds = syncChildExtraGrades($pdo, $created['id'], $created['grade_id'], $b['extra_grade_ids']);
+            $extraCount = count($extraIds);
+        }
+        $extraNote = $extraCount > 0 ? " (+{$extraCount} kelas tambahan)" : '';
+        logActivity($pdo, 'parent_create_child', $created['name'], '', $created['grade_name'], "Tambah profil anak baru: {$created['name']} ({$created['grade_name']}){$extraNote}");
+        jsonOut(['id' => $created['id'], 'slug' => $created['slug'], 'ok' => true]);
+    }
 
-        if ($name === '') jsonOut(['error' => 'Nama anak wajib diisi'], 400);
-        if ($gradeId <= 0) jsonOut(['error' => 'Jenjang/kelas wajib dipilih'], 400);
-
-        $gStmt = $pdo->prepare("SELECT name FROM grades WHERE id = ?");
-        $gStmt->execute([$gradeId]);
-        $gradeName = (string)$gStmt->fetchColumn();
-        if ($gradeName === '') jsonOut(['error' => 'Jenjang tidak ditemukan'], 404);
-
-        $baseSlug = strtolower(preg_replace('/[^a-z0-9]+/i', '-', $name));
-        $baseSlug = trim($baseSlug, '-');
-        if ($baseSlug === '') $baseSlug = 'anak';
-        $slug = $baseSlug;
-        $idx = 2;
-        while (true) {
-            $chk = $pdo->prepare("SELECT id FROM children WHERE slug = ?");
-            $chk->execute([$slug]);
-            if (!$chk->fetch()) break;
-            $slug = $baseSlug . '-' . $idx;
-            $idx++;
+    // 8B-PUB. PUBLIC REGISTER CHILD (ANTI-BOT PIN GATE)
+    if ($action === 'public_register_child' && $method === 'POST') {
+        $b = getJsonBody();
+        if (trim((string)($b['website'] ?? '')) !== '') {
+            jsonOut(['error' => 'Pendaftaran ditolak'], 400);
         }
 
-        $colorPairs = [
-            '#1CB0F6' => '#1899D6',
-            '#58CC02' => '#46A302',
-            '#CE82FF' => '#A55EEA',
-            '#FF9600' => '#E07D00',
-            '#FF4B4B' => '#D32F2F',
-            '#20C997' => '#0CA678',
-        ];
-        $colorDark = $colorPairs[$color] ?? '#1899D6';
-
-        $maxSort = (int)$pdo->query("SELECT COALESCE(MAX(sort_order), 0) FROM children")->fetchColumn();
-
-        $ins = $pdo->prepare("
-            INSERT INTO children (slug, name, full_name, school, avatar_emoji, theme_color, theme_dark, active_grade_label, is_tk, sort_order, grade_id)
-            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        $ip = getClientIp();
+        $failStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM activity_logs
+            WHERE event_type = 'public_register_fail' AND ip_address = ?
+              AND created_at >= datetime('now', '+7 hours', '-10 minutes')
         ");
-        $ins->execute([
-            $slug, $name, $fullName, $school, $avatar, $color, $colorDark, $gradeName, $isTk, $maxSort + 1, $gradeId
-        ]);
-        $childId = (int)$pdo->lastInsertId();
+        $failStmt->execute([$ip]);
+        if ((int)$failStmt->fetchColumn() >= 5) {
+            jsonOut(['error' => 'Terlalu banyak percobaan PIN salah. Tunggu 10 menit lagi.'], 429);
+        }
 
-        logActivity($pdo, 'parent_create_child', $name, '', $gradeName, "Tambah profil anak baru: {$name} ({$gradeName})");
-        jsonOut(['id' => $childId, 'slug' => $slug, 'ok' => true]);
+        $okStmt = $pdo->prepare("
+            SELECT COUNT(*) FROM activity_logs
+            WHERE event_type = 'public_register_child' AND ip_address = ?
+              AND created_at >= datetime('now', '+7 hours', '-10 minutes')
+        ");
+        $okStmt->execute([$ip]);
+        if ((int)$okStmt->fetchColumn() >= 5) {
+            jsonOut(['error' => 'Terlalu banyak pendaftaran dari perangkat ini dalam 10 menit. Silakan coba lagi nanti.'], 429);
+        }
+
+        $pin = trim((string)($b['pin'] ?? ''));
+        $rStmt = $pdo->prepare("SELECT value FROM settings WHERE key = 'register_pin_hash'");
+        $rStmt->execute();
+        $storedReg = (string)($rStmt->fetchColumn() ?: '');
+        $inputRegHash = hash('sha256', 'cbt3r-reg-pin:' . $pin);
+        if ($storedReg === '' || !hash_equals($storedReg, $inputRegHash)) {
+            $tryName = mb_substr(trim((string)($b['name'] ?? 'Tamu')), 0, 30) ?: 'Tamu';
+            logActivity($pdo, 'public_register_fail', $tryName, '', 'Daftar Nama Umum', 'Percobaan daftar gagal (PIN salah)');
+            jsonOut(['error' => 'PIN pendaftaran salah'], 403);
+        }
+
+        $created = createChildProfile($pdo, $b, true);
+        $tkNote = $created['is_tk'] ? ' [Mode TK]' : '';
+        logActivity($pdo, 'public_register_child', $created['name'], '', $created['grade_name'], "Daftar nama umum: {$created['name']} ({$created['grade_name']}){$tkNote}");
+        jsonOut([
+            'ok' => true,
+            'id' => $created['id'],
+            'slug' => $created['slug'],
+            'name' => $created['name'],
+            'grade_id' => $created['grade_id'],
+            'grade_name' => $created['grade_name'],
+            'is_tk' => $created['is_tk'],
+        ]);
     }
 
     // 8C. PARENT EDIT CHILD
@@ -1185,7 +1532,20 @@ try {
         ");
         $upd->execute([$name, $fullName, $school, $avatar, $color, $colorDark, $gradeName, $gradeName, $isTk, $gradeId, $gradeId, $childId]);
 
-        logActivity($pdo, 'parent_edit_child', $name, '', $gradeName, "Perbarui profil anak: {$name}");
+        $curGStmt = $pdo->prepare("SELECT grade_id FROM children WHERE id = ?");
+        $curGStmt->execute([$childId]);
+        $effectiveGradeId = (int)$curGStmt->fetchColumn();
+        $extraNote = '';
+        if (array_key_exists('extra_grade_ids', $b)) {
+            $extraIds = syncChildExtraGrades($pdo, $childId, $effectiveGradeId, $b['extra_grade_ids']);
+            if (!empty($extraIds)) {
+                $extraNote = ' (+' . count($extraIds) . ' kelas tambahan)';
+            }
+        } elseif ($effectiveGradeId > 0) {
+            $pdo->prepare("DELETE FROM child_grades WHERE child_id = ? AND grade_id = ?")->execute([$childId, $effectiveGradeId]);
+        }
+
+        logActivity($pdo, 'parent_edit_child', $name, '', $gradeName, "Perbarui profil anak: {$name}{$extraNote}");
         jsonOut(['ok' => true]);
     }
 
@@ -1532,6 +1892,21 @@ try {
         $st = $pdo->prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('parent_pin_hash', ?)");
         $st->execute([$hash]);
         logActivity($pdo, 'parent_change_pin', 'Orang Tua', '', 'Pengaturan PIN', 'Mengubah PIN Mode Orang Tua');
+        jsonOut(['ok' => true]);
+    }
+
+    // 13C. PARENT CHANGE PUBLIC REGISTER PIN
+    if ($action === 'parent_change_register_pin' && $method === 'POST') {
+        requireParent($appSecret);
+        $b = getJsonBody();
+        $newPin = trim((string)($b['new_pin'] ?? ''));
+        if (!preg_match('/^\d{4,8}$/', $newPin)) {
+            jsonOut(['error' => 'PIN pendaftaran harus 4 sampai 8 digit angka'], 400);
+        }
+        $hash = hash('sha256', 'cbt3r-reg-pin:' . $newPin);
+        $st = $pdo->prepare("INSERT OR REPLACE INTO settings (key, value) VALUES ('register_pin_hash', ?)");
+        $st->execute([$hash]);
+        logActivity($pdo, 'parent_change_reg_pin', 'Orang Tua', '', 'Pengaturan PIN Daftar', 'Mengubah PIN halaman Daftar Nama umum');
         jsonOut(['ok' => true]);
     }
 

@@ -1,6 +1,6 @@
 # 🚀 HB CBT Soal Masbek (CBT-3R) — Aplikasi Latihan Soal Anak Ala Duolingo
 
-[![Version](https://img.shields.io/badge/version-v1.1.0-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
+[![Version](https://img.shields.io/badge/version-v1.2.1-1CB0F6.svg)](https://github.com/hosterbytedev/hb-cbtsoalmasbek/releases)
 [![PHP](https://img.shields.io/badge/PHP-8.1%2B-777BB4.svg)](https://www.php.net/)
 [![SQLite](https://img.shields.io/badge/Database-SQLite3-003B57.svg)](https://www.sqlite.org/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)

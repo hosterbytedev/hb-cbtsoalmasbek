@@ -9,6 +9,20 @@ Format mengacu pada [Keep a Changelog](https://keepachangelog.com/id/1.0.0/) dan
 
 ---
 
+## [v1.2.1] - 2026-12-03
+
+### Diperbarui
+- Beranda anak memiliki pilihan kelas dinamis, grid profil adaptif, kartu yang dapat diakses lewat keyboard, dan tautan daftar nama setelah daftar profil.
+- Identitas lengkap dan sekolah tidak lagi tampil pada beranda/banner profil publik, atau dikirim sebagai data profil oleh endpoint publik `home`, `child`, `grade_exams`, dan `exam`. Panel orang tua tetap menyimpan data pengelolaan lengkap.
+
+## [v1.2.0] - 2026-12-01
+
+### Ditambahkan
+- **Halaman Pendaftaran Nama Umum (`#/daftarnama` & `/daftarnama`):**
+  - Formulir publik mandiri untuk mendaftarkan profil anak baru ke jenjang kelas yang sudah ada (nama panggilan, nama lengkap, sekolah, pilih jenjang, avatar emoji, warna profil, dan **Mode TK / PAUD** yang otomatis tercentang saat memilih jenjang TK/PAUD).
+  - **Proteksi Anti-Bot & PIN Pendaftaran (`0102` default):** Verifikasi PIN pendaftaran di server (`register_pin_hash`), *honeypot field*, pembatasan percobaan PIN salah & spam (*rate limit* per IP 5x/10 menit -> HTTP `429`), serta pencegahan nama duplikat pada jenjang yang sama.
+  - **Pengaturan PIN Daftar Nama:** Orang tua dapat mengubah PIN halaman pendaftaran umum di Panel Orang Tua (`⚙️ Pengaturan & PIN` → `parent_change_register_pin`), dan seluruh aktivitas pendaftaran/gagal PIN tercatat di **Log Aktivitas** (`public_register_child`, `public_register_fail`, `parent_change_reg_pin`).
+
 ## [v1.1.0] - 2026-11-30
 
 ### Ditambahkan

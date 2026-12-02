@@ -1,6 +1,15 @@
 <?php
 declare(strict_types=1);
-$v = '20261130-11';
+$reqPath = parse_url($_SERVER['REQUEST_URI'] ?? '', PHP_URL_PATH) ?: '';
+if (preg_match('#/daftarnama/$#i', $reqPath)) {
+    $target = rtrim($reqPath, '/');
+    if (!empty($_SERVER['QUERY_STRING'])) {
+        $target .= '?' . $_SERVER['QUERY_STRING'];
+    }
+    header('Location: ' . $target, true, 302);
+    exit;
+}
+$v = '20261203-02';
 ?><!DOCTYPE html>
 <html lang="id">
 <head>

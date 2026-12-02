@@ -22,12 +22,25 @@
     livePollInterval: null,
     liveAutoPlay: true,
     liveCountdown: 5,
-    parentTab: 'attempts',
+    parentTab: 'overview',
     parentChildFilter: 'ALL',
+    homeGradeFilter: 'all',
     activeChild: (() => {
       try { return JSON.parse(sessionStorage.getItem('cbt3r_active_child') || 'null'); } catch(e) { return null; }
     })(),
   };
+
+  const CHILD_EMOJIS = ['🦁', '🦊', '🐰', '🐯', '🐼', '🐨', '🦄', '🚀', '🌟', '🎨', '⚽', '📚', '🦖', '🐬', '🐱', '🐶', '🐻', '🦉', '🐮', '🐸'];
+  const CHILD_COLORS = [
+    { name: 'Hijau Dino', hex: '#58CC02' },
+    { name: 'Biru Ceria', hex: '#1CB0F6' },
+    { name: 'Kuning Bintang', hex: '#FFC800' },
+    { name: 'Oranye Senja', hex: '#FF9600' },
+    { name: 'Merah Berani', hex: '#FF4B4B' },
+    { name: 'Ungu Ajaib', hex: '#CE82FF' },
+    { name: 'Toska Samudra', hex: '#2B70C9' },
+    { name: 'Pink Manis', hex: '#FF66B2' },
+  ];
 
   // ---------- Audio (Web Audio API Chimes, Zero External Assets) ----------
   let audioCtx = null;
@@ -307,6 +320,12 @@
   function navigate(hash) {
     stopTimer();
     if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    if (/\/daftarnama\/?$/i.test(window.location.pathname) && hash !== '#/daftarnama') {
+      const basePath = window.location.pathname.replace(/\/daftarnama\/?$/i, '/');
+      window.history.replaceState(null, '', basePath + hash);
+      route();
+      return;
+    }
     if (window.location.hash === hash) {
       route();
     } else {
@@ -388,59 +407,61 @@
         });
       }
 
-      const renderCard = (c) => `
-        <div class="child-card" onclick="window.__cbt.pickChild('${esc(c.slug)}')">
+      const homeCards = sections.flatMap(sec => sec.children.map(child => ({ child, gradeId: String(sec.id) })));
+      if (!sections.some(sec => String(sec.id) === state.homeGradeFilter)) state.homeGradeFilter = 'all';
+      const selectedGrade = sections.find(sec => String(sec.id) === state.homeGradeFilter);
+
+      const renderCard = ({ child: c, gradeId }) => `
+        <button type="button" class="child-card" data-child-slug="${esc(c.slug)}" data-home-grade="${gradeId}"
+          aria-label="Pilih profil ${esc(c.name)}, ${esc(c.active_grade_label || c.grade_name || '')}"
+          ${state.homeGradeFilter !== 'all' && state.homeGradeFilter !== gradeId ? 'hidden' : ''}>
           <div class="child-card-banner" style="background:${esc(c.theme_color)}"></div>
-          <div class="child-avatar" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
+          <div class="child-avatar" aria-hidden="true" style="background:${esc(c.theme_color)}22; border: 3px solid ${esc(c.theme_color)};">
             ${esc(c.avatar_emoji)}
           </div>
           <div class="child-card-body">
             <div class="child-card-title-row">
-              <h2 class="child-name">${esc(c.name)}</h2>
+              <span class="child-name">${esc(c.name)}</span>
               <span class="child-grade-pill" style="background:${esc(c.theme_color)};">${esc(c.active_grade_label || c.grade_name || '')}</span>
-              ${Number(c.is_tk) ? '<span class="mode-badge" style="background:#FFF3BF;color:#8F6B00;padding:2px 7px;border-radius:6px;font-size:10.5px;font-weight:800;">Mode TK</span>' : ''}
             </div>
-            ${c.full_name && c.full_name !== c.name ? `<div class="child-fullname">${esc(c.full_name)}</div>` : ''}
-            <p class="child-school">${esc(c.school || 'Belum diisi')}</p>
-            <div class="child-mini-stats">
-              <span class="stat-chip" title="${c.exam_count} Paket Soal">📚 <strong>${c.exam_count}</strong><span class="stat-lbl"> Paket Soal</span></span>
-              <span class="stat-chip" title="${c.total_stars} Bintang">⭐ <strong>${c.total_stars}</strong><span class="stat-lbl"> Bintang</span></span>
-              <span class="stat-chip" title="${c.attempts_count} Kali Latihan">✅ <strong>${c.attempts_count}</strong><span class="stat-lbl">x Latihan</span></span>
-            </div>
+            <span class="child-card-cta">Pilih profil <span aria-hidden="true">→</span></span>
           </div>
-        </div>
+        </button>
       `;
 
       appEl.innerHTML = `
         ${renderTopbar(false)}
         <main class="container home-screen">
           <div class="hero-box">
-            <h1>Halo! Siapa yang mau latihan hari ini? ✨</h1>
-            <p>Pilih namamu langsung sesuai jenjang kelas, tanpa perlu login!</p>
+            <h1>Siapa yang mau latihan? ✨</h1>
+            <p>Pilih kelas, lalu pilih namamu.</p>
           </div>
-
-          ${sections.length ? sections.map(sec => `
-            <div class="jenjang-section">
-              <div class="jenjang-section-header">
-                <div class="jenjang-title-group">
-                  <span class="jenjang-icon">🏫</span>
-                  <h2 class="jenjang-name">${esc(sec.name)}</h2>
-                  ${sec.academic_year ? `<span class="jenjang-badge">${esc(sec.academic_year)}</span>` : ''}
-                  <span class="jenjang-meta">${sec.exam_count} Paket Soal Siap Dikerjakan</span>
-                </div>
-              </div>
-              <div class="children-grid">
-                ${sec.children.map(renderCard).join('')}
-              </div>
+          ${homeCards.length ? `
+            <div class="home-picker-heading">Pilih kelas</div>
+            <div class="home-grade-filters" role="group" aria-label="Saring profil menurut kelas">
+              <button type="button" class="home-grade-filter" data-home-filter="all" aria-pressed="${state.homeGradeFilter === 'all'}">Semua</button>
+              ${sections.map(sec => `<button type="button" class="home-grade-filter" data-home-filter="${sec.id}" aria-pressed="${state.homeGradeFilter === String(sec.id)}">${esc(sec.name)}</button>`).join('')}
             </div>
-          `).join('') : `
-            <div class="children-grid">
-              ${children.map(renderCard).join('')}
-            </div>
-          `}
+            <div class="home-results-heading" id="home-results-heading" role="status">${selectedGrade ? `Profil ${esc(selectedGrade.name)}` : 'Semua profil'}</div>
+            <div class="children-grid">${homeCards.map(renderCard).join('')}</div>
+          ` : '<p class="home-empty">Belum ada profil anak. Daftarkan nama untuk mulai latihan.</p>'}
+          <div class="home-register-row">
+            <span>Belum ada namamu?</span>
+            <button type="button" class="home-register-link" onclick="window.__cbt.go('#/daftarnama')">📝 Daftar Nama Baru</button>
+          </div>
         </main>
       `;
-
+      const homeMain = appEl.querySelector('.home-screen');
+      const filters = [...homeMain.querySelectorAll('[data-home-filter]')];
+      const cards = [...homeMain.querySelectorAll('[data-child-slug]')];
+      filters.forEach(button => button.addEventListener('click', () => {
+        state.homeGradeFilter = button.dataset.homeFilter;
+        filters.forEach(filter => filter.setAttribute('aria-pressed', String(filter === button)));
+        cards.forEach(card => { card.hidden = state.homeGradeFilter !== 'all' && card.dataset.homeGrade !== state.homeGradeFilter; });
+        const grade = sections.find(sec => String(sec.id) === state.homeGradeFilter);
+        homeMain.querySelector('#home-results-heading').textContent = grade ? `Profil ${grade.name}` : 'Semua profil';
+      }));
+      cards.forEach(card => card.addEventListener('click', () => window.__cbt.pickChild(card.dataset.childSlug)));
 
     } catch (e) {
       renderError(e.message);
@@ -464,7 +485,7 @@
             <div class="profile-banner-emoji">${esc(child.avatar_emoji)}</div>
             <div>
               <h2>Halo, ${esc(child.name)}! 👋</h2>
-              <p>${esc(child.full_name)} • ${esc(child.school)}</p>
+              <p>Ayo pilih kelas dan mulai latihan!</p>
             </div>
           </div>
 
@@ -485,19 +506,31 @@
 
           <h3 class="section-title">🏫 Pilih Kelas</h3>
           <div class="grade-list">
-            ${grades.length ? grades.map(g => `
-              <div class="grade-card" onclick="window.__cbt.pickGrade(${g.id})">
-                <div>
-                  <div class="grade-title">${esc(g.name)}</div>
-                  <div class="grade-meta">${esc(g.academic_year)} • ${g.exam_count} paket soal</div>
+            ${grades.length ? grades.map(g => {
+              const isMulti = grades.length > 1;
+              const isPrimary = Number(g.is_primary) === 1;
+              const roleBadge = isMulti
+                ? (isPrimary
+                    ? `<span style="display:inline-block;margin-left:6px;background:#E6FCF5;color:#0CA678;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">⭐ Kelas Utama</span>`
+                    : `<span style="display:inline-block;margin-left:6px;background:#EEF8FF;color:#1899D6;padding:2px 8px;border-radius:999px;font-size:11px;font-weight:800;">🔗 Kelas Tambahan</span>`)
+                : '';
+              return `
+                <div class="grade-card" onclick="window.__cbt.pickGrade(${g.id})">
+                  <div>
+                    <div class="grade-title">${esc(g.name)}${roleBadge}</div>
+                    <div class="grade-meta">${esc(g.academic_year)} • ${g.exam_count} paket soal</div>
+                  </div>
+                  <div class="btn btn-green btn-sm">Buka ➡️</div>
                 </div>
-                <div class="btn btn-green btn-sm">Buka ➡️</div>
-              </div>
-            `).join('') : '<div class="empty-box">Belum ada kelas terdaftar.</div>'}
+              `;
+            }).join('') : '<div class="empty-box">Belum ada kelas terdaftar.</div>'}
           </div>
 
           ${recent_attempts.length ? `
-            <h3 class="section-title">🏆 Riwayat Latihan Terakhir</h3>
+            <div class="history-heading">
+              <h3 class="section-title">🏆 Riwayat Latihan Terakhir</h3>
+              <button type="button" class="btn btn-blue btn-sm" id="child-history-all">Lihat semua riwayat ➡️</button>
+            </div>
             <div class="exam-list">
               ${recent_attempts.slice(0, 5).map(a => `
                 <div class="exam-card" style="cursor:default; padding:14px 16px;">
@@ -514,15 +547,84 @@
                       ${renderStars(a.stars)} ${a.score}
                     </div>
                   </div>
+                  <button type="button" class="btn btn-blue btn-sm history-answer-btn" data-child-attempt="${a.id}">📖 Lihat jawaban</button>
                 </div>
               `).join('')}
             </div>
           ` : ''}
         </main>
       `;
+      document.getElementById('child-history-all')?.addEventListener('click', () => {
+        navigate(`#/history/${encodeURIComponent(child.slug)}`);
+      });
+      appEl.querySelectorAll('[data-child-attempt]').forEach(btn => {
+        btn.addEventListener('click', () => openAttemptSnapshotModal(Number(btn.dataset.childAttempt), child.slug));
+      });
     } catch (e) {
       renderError(e.message);
     }
+  }
+
+  // ---------- Completed attempts and their saved answers ----------
+  async function renderChildHistory(slug) {
+    appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat riwayat jawaban...</p></div></div>`;
+    let child = null;
+    let total = 0;
+    let attempts = [];
+    let hasMore = false;
+    const draw = () => {
+      appEl.innerHTML = `
+        ${renderTopbar(true)}
+        <main class="container ${Number(child.is_tk) ? 'tk-mode' : ''}">
+          <div class="back-row"><button class="btn btn-ghost btn-sm" id="history-back">⬅️ Kembali ke ${esc(child.name)}</button></div>
+          <div class="history-heading">
+            <h2 class="section-title">📖 Riwayat Jawaban ${esc(child.name)}</h2>
+            <span class="history-count">${attempts.length} dari ${total} latihan</span>
+          </div>
+          <p class="history-intro">Buka latihan yang sudah selesai untuk melihat jawaban, kunci, dan pembahasannya.</p>
+          <div class="exam-list">
+            ${attempts.length ? attempts.map(a => `
+              <div class="exam-card history-card">
+                <div class="exam-card-top">
+                  <div>
+                    <span class="subject-badge">${esc(a.subject)} • ${esc(a.grade_name)}</span>
+                    <h3 class="exam-title">${esc(a.exam_title)}</h3>
+                  </div>
+                  <span class="score-pill ${a.score >= 80 ? 'high' : ''}">${renderStars(a.stars)} ${a.score}</span>
+                </div>
+                <div class="exam-meta-row">
+                  <span>📅 ${formatDateID(a.finished_at)} ${esc(String(a.finished_at).slice(11, 16))}</span>
+                  <span>✅ ${a.correct_count}/${a.total_questions} benar</span>
+                  <span>❌ ${a.wrong_count} salah</span>
+                </div>
+                <button type="button" class="btn btn-blue btn-sm history-answer-btn" data-child-attempt="${a.id}">📖 Lihat jawaban &amp; pembahasan</button>
+              </div>
+            `).join('') : '<div class="empty-box">Belum ada latihan yang selesai.</div>'}
+          </div>
+          ${hasMore ? '<button type="button" class="btn btn-ghost btn-block" id="history-more">Muat riwayat berikutnya</button>' : ''}
+        </main>
+      `;
+      document.getElementById('history-back').onclick = () => navigate(`#/child/${encodeURIComponent(slug)}`);
+      appEl.querySelectorAll('[data-child-attempt]').forEach(btn => {
+        btn.onclick = () => openAttemptSnapshotModal(Number(btn.dataset.childAttempt), slug);
+      });
+      document.getElementById('history-more')?.addEventListener('click', async (event) => {
+        const btn = event.currentTarget;
+        btn.disabled = true;
+        btn.textContent = 'Memuat...';
+        try { await loadMore(); } catch (e) { btn.disabled = false; btn.textContent = 'Coba lagi'; alert(e.message); }
+      });
+    };
+    const loadMore = async () => {
+      const beforeId = attempts.length ? Number(attempts[attempts.length - 1].id) : 0;
+      const page = await apiGet('child_attempts', { slug, before_id: beforeId });
+      if (!child) total = Number(page.total) || 0;
+      child = page.child;
+      attempts = attempts.concat(page.attempts || []);
+      hasMore = !!page.has_more;
+      draw();
+    };
+    try { await loadMore(); } catch (e) { renderError(e.message); }
   }
 
   // ---------- 3. GRADE SCREEN (List Exams with Status Filter, Progress Bar & Schedule Badges) ----------
@@ -747,7 +849,7 @@
         sessionStorage.setItem('cbt3r_active_child', JSON.stringify(child));
       }
       const isTk = Number(exam.is_tk) === 1;
-      let selectedMode = exam.default_mode || (isTk ? 'practice' : 'cbt');
+      let selectedMode = isTk ? (exam.default_mode || 'practice') : 'cbt';
       let shuffleQ = true;
 
       const resumeFromDraft = () => {
@@ -760,7 +862,8 @@
         if (ordered.length !== questions.length) {
           ordered = questions.slice();
         }
-        startQuiz(exam, ordered, draft.mode || selectedMode, 'all', draft);
+        const modeToUse = isTk ? (draft.mode || selectedMode) : 'cbt';
+        startQuiz(exam, ordered, modeToUse, 'all', draft);
       };
 
       const draw = () => {
@@ -798,17 +901,27 @@
               </div>
               ${exam.description ? `<p style="font-size:17px;font-weight:700;color:var(--text-muted);margin:0 0 14px;">${esc(exam.description)}</p>` : ''}
 
-              <div style="font-size:17px;font-weight:900;margin-top:16px;">Pilih Cara Mengerjakan:</div>
-              <div class="mode-grid">
-                <button type="button" class="mode-option ${selectedMode === 'practice' ? 'selected' : ''}" id="mode-practice">
-                  <h4>🌟 Mode Latihan (Ala Duolingo)</h4>
-                  <p>Jawab langsung dicek benar/salah + penjelasan tiap soal. Cocok untuk belajar!</p>
-                </button>
-                <button type="button" class="mode-option ${selectedMode === 'cbt' ? 'selected' : ''}" id="mode-cbt">
-                  <h4>📝 Mode Ulangan (CBT)</h4>
-                  <p>Jawab semua soal sampai akhir, bisa loncat nomor, nilai muncul di akhir.</p>
-                </button>
-              </div>
+              ${isTk ? `
+                <div style="font-size:17px;font-weight:900;margin-top:16px;">Pilih Cara Mengerjakan:</div>
+                <div class="mode-grid">
+                  <button type="button" class="mode-option ${selectedMode === 'practice' ? 'selected' : ''}" id="mode-practice">
+                    <h4>🌟 Mode Latihan (Ala Duolingo)</h4>
+                    <p>Jawab langsung dicek benar/salah + penjelasan tiap soal. Cocok untuk belajar!</p>
+                  </button>
+                  <button type="button" class="mode-option ${selectedMode === 'cbt' ? 'selected' : ''}" id="mode-cbt">
+                    <h4>📝 Mode Ulangan (CBT)</h4>
+                    <p>Jawab semua soal sampai akhir, bisa loncat nomor, nilai muncul di akhir.</p>
+                  </button>
+                </div>
+              ` : `
+                <div style="font-size:17px;font-weight:900;margin-top:16px;">Mode Pengerjaan:</div>
+                <div class="mode-grid" style="grid-template-columns:1fr;">
+                  <button type="button" class="mode-option selected" id="mode-cbt">
+                    <h4>📝 Mode Ulangan (CBT) • Default SD</h4>
+                    <p>Jawab semua soal sampai akhir, bisa loncat nomor, nilai &amp; pembahasan muncul setelah selesai.</p>
+                  </button>
+                </div>
+              `}
 
               <label class="toggle-row">
                 <span>🔀 Acak urutan soal saat latihan</span>
@@ -821,14 +934,15 @@
 
               ${history.length ? `
                 <div style="margin-top:22px;padding-top:16px;border-top:2px dashed var(--border);">
-                  <div style="font-size:16px;font-weight:900;margin-bottom:8px;">📊 Riwayat Nilai ${esc(exam.child_name)} di Paket Soal Ini:</div>
+                  <div style="font-size:16px;font-weight:900;margin-bottom:8px;">📊 Riwayat Jawaban ${esc(exam.child_name)} di Paket Soal Ini:</div>
                   <div style="display:flex;flex-wrap:wrap;gap:8px;">
                     ${history.slice(0, 6).map((h, i) => `
-                      <span class="score-pill ${h.score >= 80 ? 'high' : ''}">
-                        #${history.length - i}: ${h.score} (${h.correct_count}/${h.total_questions})
-                      </span>
+                      <button type="button" class="score-pill history-score-btn ${h.score >= 80 ? 'high' : ''}" data-history-attempt="${h.id}">
+                        ${formatDateID(h.finished_at)}: ${h.score} (${h.correct_count}/${h.total_questions}) · Lihat jawaban
+                      </button>
                     `).join('')}
                   </div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="exam-history-all" style="margin-top:10px;">Lihat semua riwayat ➡️</button>
                 </div>
               ` : ''}
             </div>
@@ -849,8 +963,10 @@
             draw();
           };
         }
-        document.getElementById('mode-practice').onclick = () => { playTone('tap'); selectedMode = 'practice'; draw(); };
-        document.getElementById('mode-cbt').onclick = () => { playTone('tap'); selectedMode = 'cbt'; draw(); };
+        const btnModePractice = document.getElementById('mode-practice');
+        if (btnModePractice) btnModePractice.onclick = () => { if (!isTk) return; playTone('tap'); selectedMode = 'practice'; draw(); };
+        const btnModeCbt = document.getElementById('mode-cbt');
+        if (btnModeCbt) btnModeCbt.onclick = () => { playTone('tap'); selectedMode = 'cbt'; draw(); };
         const chk = document.getElementById('chk-shuffle');
         if (chk) chk.onchange = () => { shuffleQ = chk.checked; };
         document.getElementById('btn-start-quiz').onclick = () => {
@@ -864,6 +980,12 @@
           }
           startQuiz(exam, qList, selectedMode, 'all', null);
         };
+        appEl.querySelectorAll('[data-history-attempt]').forEach(btn => {
+          btn.onclick = () => openAttemptSnapshotModal(Number(btn.dataset.historyAttempt), exam.child_slug);
+        });
+        document.getElementById('exam-history-all')?.addEventListener('click', () => {
+          navigate(`#/history/${encodeURIComponent(exam.child_slug)}`);
+        });
       };
 
       draw();
@@ -932,6 +1054,9 @@
   });
 
   function startQuiz(exam, questions, mode, difficultyFilter = 'all', resumeDraft = null) {
+    if (Number(exam.is_tk) !== 1 && mode === 'practice') {
+      mode = 'cbt';
+    }
     stopTimer();
     const baseElapsed = resumeDraft ? (Number(resumeDraft.elapsed_seconds) || 0) : 0;
     state.quiz = {
@@ -1422,6 +1547,7 @@
     appEl.innerHTML = `${renderTopbar(true, true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat Panel Orang Tua...</p></div></div>`;
     try {
       const data = await apiGet('parent_overview', {}, true);
+      const summary = await apiGet('parent_dashboard_summary', {}, true);
       const { children, grades, exams, attempts } = data;
       const logs = data.logs || [];
       state.soundAllowed = !!data.sound_enabled;
@@ -1431,17 +1557,17 @@
         <main class="container parent-panel">
           <div class="parent-intro">
             <div>
-              <p class="parent-eyebrow">Mode orang tua</p>
-              <h1>Aktivitas belajar</h1>
-              <p class="parent-subtitle">Nilai, latihan, dan profil anak per jenjang.</p>
+              <p class="parent-eyebrow">Panel orang tua</p>
+              <h1>Perkembangan belajar</h1>
+              <p class="parent-subtitle">Ringkasan anak, hasil latihan, dan paket soal.</p>
             </div>
             <div class="parent-intro-actions">
-              <button class="btn btn-blue btn-sm" id="btn-parent-add-child-top">➕ Anak</button>
+              <button class="btn btn-blue btn-sm" id="btn-parent-add-child-top">＋ Anak</button>
               <button class="btn btn-green btn-sm parent-add" data-ptab="create">＋ Paket Soal</button>
               <details class="parent-tools">
                 <summary aria-label="Menu lainnya">☰</summary>
                 <div class="parent-tools-list">
-                  <button data-ptab="children">👦 Kelola Anak</button>
+                  <button data-ptab="logs">📋 Log aktivitas</button>
                   <button data-ptab="guide">📖 Panduan</button>
                   <button data-ptab="settings">⚙️ Pengaturan &amp; PIN</button>
                   <button id="btn-parent-logout">🔒 Keluar dari mode orang tua</button>
@@ -1450,13 +1576,15 @@
             </div>
           </div>
 
-          <nav class="parent-main-tabs" aria-label="Bagian panel orang tua">
-            <button class="parent-main-tab ${state.parentTab === 'attempts' ? 'active' : ''}" data-ptab="attempts">Nilai <span>${attempts.length}</span></button>
-            <button class="parent-main-tab ${state.parentTab === 'exams' ? 'active' : ''}" data-ptab="exams">Paket Soal <span>${exams.length}</span></button>
-            <button class="parent-main-tab ${state.parentTab === 'live' ? 'active' : ''}" data-ptab="live">Live <span class="parent-live-dot" aria-hidden="true"></span></button>
-            <button class="parent-main-tab ${state.parentTab === 'children' ? 'active' : ''}" data-ptab="children">Anak <span>${children.length}</span></button>
-            <button class="parent-main-tab ${state.parentTab === 'logs' ? 'active' : ''}" data-ptab="logs">Log <span>${logs.length}</span></button>
-          </nav>
+          <div class="parent-workspace">
+            <nav class="parent-main-tabs" aria-label="Bagian panel orang tua">
+              <button class="parent-main-tab ${state.parentTab === 'overview' ? 'active' : ''}" data-ptab="overview">▦ Ringkasan</button>
+              <button class="parent-main-tab ${state.parentTab === 'children' ? 'active' : ''}" data-ptab="children">👦 Anak <span>${children.length}</span></button>
+              <button class="parent-main-tab ${state.parentTab === 'attempts' ? 'active' : ''}" data-ptab="attempts">📊 Hasil <span>${summary.totals.attempts}</span></button>
+              <button class="parent-main-tab ${state.parentTab === 'exams' ? 'active' : ''}" data-ptab="exams">📚 Paket <span>${exams.length}</span></button>
+              <button class="parent-main-tab ${state.parentTab === 'live' ? 'active' : ''}" data-ptab="live">🔴 Live</button>
+            </nav>
+            <section class="parent-content" aria-label="Isi panel orang tua">
 
           ${['attempts', 'logs', 'exams', 'children'].includes(state.parentTab) ? `
             <div class="search-bar">
@@ -1466,7 +1594,9 @@
             </div>
           ` : ''}
 
-          <div id="parent-tab-body"></div>
+              <div id="parent-tab-body"></div>
+            </section>
+          </div>
         </main>
       `;
 
@@ -1484,12 +1614,93 @@
       appEl.querySelectorAll('[data-ptab]').forEach(btn => {
         btn.onclick = () => {
           stopTimer();
+          if (state.parentTab !== btn.dataset.ptab) state.parentSearch = '';
           state.parentTab = btn.dataset.ptab;
           renderParentDashboard();
         };
       });
 
       const body = document.getElementById('parent-tab-body');
+
+      if (state.parentTab === 'overview') {
+        const totals = summary.totals || {};
+        const childStats = summary.children || {};
+        const reviewItems = summary.review_items || [];
+        const recentItems = summary.recent_attempts || [];
+        body.innerHTML = `
+          <div class="parent-section-head">
+            <div><h2>Ringkasan belajar</h2><p>Mulai dari hasil terbaru, lalu buka detail anak atau jawaban yang perlu ditinjau.</p></div>
+            <button class="btn btn-blue btn-sm" id="parent-summary-refresh">↻ Perbarui</button>
+          </div>
+          <div class="parent-metric-grid">
+            <div class="parent-metric"><span>Anak</span><strong>${totals.children || 0}</strong><small>profil belajar</small></div>
+            <div class="parent-metric"><span>Paket soal</span><strong>${totals.published_packages || 0}</strong><small>paket terbit</small></div>
+            <div class="parent-metric"><span>Latihan selesai</span><strong>${totals.attempts || 0}</strong><small>semua percobaan</small></div>
+            <div class="parent-metric"><span>Belum selesai</span><strong>${totals.drafts || 0}</strong><small>latihan tersimpan</small></div>
+          </div>
+
+          <div class="parent-dashboard-grid">
+            <section class="parent-dashboard-section parent-dashboard-children">
+              <div class="parent-section-head"><div><h2>Per anak</h2><p>Nilai terakhir dan progres paket ditampilkan terpisah.</p></div></div>
+              <div class="parent-summary-children">
+                ${children.map(c => {
+                  const s = childStats[c.id] || {};
+                  return `
+                    <div class="parent-summary-child">
+                      <div class="parent-summary-child-head">
+                        <span class="parent-summary-avatar">${esc(c.avatar_emoji)}</span>
+                        <div><strong>${esc(c.name)}</strong><small>${esc(c.grade_name || c.active_grade_label || 'Kelas belum diisi')}</small></div>
+                        <span class="parent-summary-score">${s.last_score === null || s.last_score === undefined ? '—' : Number(s.last_score)}</span>
+                      </div>
+                      <div class="parent-summary-facts">
+                        <span>📚 ${Number(s.completed_packages || 0)} / ${Number(c.exam_count || 0)} paket pernah dikerjakan</span>
+                        <span>📝 ${Number(s.attempts_count || 0)} percobaan</span>
+                        ${Number(s.draft_count || 0) ? `<span>⏸️ ${Number(s.draft_count)} belum selesai</span>` : ''}
+                        ${Number(s.review_packages || 0) ? `<span class="parent-review-count">🔎 ${Number(s.review_packages)} paket bernilai terakhir di bawah 80</span>` : ''}
+                      </div>
+                      <button class="btn btn-blue btn-sm" data-summary-child="${c.id}">Lihat hasil ${esc(c.name)}</button>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+
+            <div class="parent-dashboard-side">
+              <section class="parent-dashboard-section">
+                <div class="parent-section-head"><div><h2>Perlu ditinjau</h2><p>Nilai percobaan terakhir di bawah 80 pada paket ini.</p></div></div>
+                ${reviewItems.length ? reviewItems.map(a => `
+                  <div class="parent-summary-item">
+                    <div><strong>${esc(a.avatar_emoji)} ${esc(a.child_name)}</strong><small>${esc(a.subject)} · ${esc(a.exam_title)}</small></div>
+                    <span class="parent-summary-score is-review">${Number(a.score)}</span>
+                    <button class="btn btn-ghost btn-sm" data-summary-attempt="${a.id}">Lihat jawaban</button>
+                  </div>
+                `).join('') : '<div class="parent-summary-empty">Belum ada paket dengan nilai terakhir di bawah 80.</div>'}
+              </section>
+              <section class="parent-dashboard-section">
+                <div class="parent-section-head"><div><h2>Aktivitas terbaru</h2><p>Percobaan yang baru selesai.</p></div></div>
+                ${recentItems.length ? recentItems.map(a => `
+                  <div class="parent-summary-item">
+                    <div><strong>${esc(a.avatar_emoji)} ${esc(a.child_name)} · ${Number(a.score)}</strong><small>${esc(a.subject)} · ${esc(a.exam_title)} · ${esc(String(a.finished_at).slice(0, 16))}</small></div>
+                    <button class="btn btn-ghost btn-sm" data-summary-attempt="${a.id}">Detail</button>
+                  </div>
+                `).join('') : '<div class="parent-summary-empty">Belum ada latihan yang selesai.</div>'}
+              </section>
+            </div>
+          </div>
+        `;
+        document.getElementById('parent-summary-refresh').onclick = () => renderParentDashboard();
+        body.querySelectorAll('[data-summary-child]').forEach(btn => {
+          btn.onclick = () => {
+            state.parentChildFilter = btn.dataset.summaryChild;
+            state.parentSearch = '';
+            state.parentTab = 'attempts';
+            renderParentDashboard();
+          };
+        });
+        body.querySelectorAll('[data-summary-attempt]').forEach(btn => {
+          btn.onclick = () => openAttemptSnapshotModal(Number(btn.dataset.summaryAttempt));
+        });
+      }
 
       if (state.parentTab === 'live') {
         const renderSessionCard = (s) => {
@@ -1618,32 +1829,24 @@
         }, 1000);
       }
 
-      const renderSearchableParentTab = () => {
-        const pq = (state.parentSearch || '').trim().toLowerCase();
-
-        if (state.parentTab === 'attempts') {
-          let filteredAttempts = state.parentChildFilter === 'ALL'
-            ? attempts
-            : attempts.filter(a => String(a.child_id) === String(state.parentChildFilter));
-          if (pq) {
-            filteredAttempts = filteredAttempts.filter(a =>
-              `${a.child_name} ${a.grade_name} ${a.subject} ${a.exam_title} ${a.finished_at}`.toLowerCase().includes(pq)
-            );
-          }
-
+      let parentResultRows = [];
+      let parentResultTotal = 0;
+      let parentResultMore = false;
+      let parentResultRequest = 0;
+      let parentSearchTimer = null;
+      const drawParentResults = () => {
         body.innerHTML = `
           <div class="filter-tabs parent-child-tabs">
-            <button class="filter-pill ${state.parentChildFilter === 'ALL' ? 'active' : ''}" data-pchild="ALL">Semua (${attempts.length})</button>
+            <button class="filter-pill ${state.parentChildFilter === 'ALL' ? 'active' : ''}" data-pchild="ALL">Semua (${summary.totals.attempts})</button>
             ${children.map(c => `
               <button class="filter-pill ${String(state.parentChildFilter) === String(c.id) ? 'active' : ''}" data-pchild="${c.id}">
                 ${esc(c.avatar_emoji)} ${esc(c.name)}
               </button>
             `).join('')}
           </div>
-          <div class="parent-results-head"><h2>Riwayat nilai</h2><span>${filteredAttempts.length} hasil</span></div>
-          ${filteredAttempts.length ? `
-          <div class="p-list">
-            ${filteredAttempts.map(a => `
+          <div class="parent-results-head"><h2>Hasil &amp; jawaban</h2><span>${parentResultRows.length} dari ${parentResultTotal} hasil</span></div>
+          ${parentResultRows.length ? `<div class="p-list">
+            ${parentResultRows.map(a => `
               <div class="p-card parent-attempt-card">
                 <div class="p-card-head">
                   <div style="min-width:0;flex:1;">
@@ -1670,23 +1873,55 @@
                 </div>
               </div>
             `).join('')}
-          </div>
-        ` : `<div class="empty-box">${pq || state.parentChildFilter !== 'ALL' ? 'Tidak ada nilai yang cocok dengan filter.' : 'Belum ada riwayat pengerjaan anak.'}</div>`}`;
-
-        body.querySelectorAll('[data-pchild]').forEach(b => {
-          b.onclick = () => { state.parentChildFilter = b.dataset.pchild; renderParentDashboard(); };
+          </div>` : `<div class="empty-box">${state.parentSearch || state.parentChildFilter !== 'ALL' ? 'Tidak ada hasil yang cocok dengan filter.' : 'Belum ada riwayat pengerjaan anak.'}</div>`}
+          ${parentResultMore ? '<button type="button" class="btn btn-ghost btn-block parent-results-more" id="parent-results-more">Muat hasil berikutnya</button>' : ''}
+        `;
+        body.querySelectorAll('[data-pchild]').forEach(btn => {
+          btn.onclick = () => { state.parentChildFilter = btn.dataset.pchild; loadParentResults(true); };
         });
-        body.querySelectorAll('[data-view-attempt]').forEach(b => {
-          b.onclick = () => openAttemptSnapshotModal(Number(b.dataset.viewAttempt));
+        body.querySelectorAll('[data-view-attempt]').forEach(btn => {
+          btn.onclick = () => openAttemptSnapshotModal(Number(btn.dataset.viewAttempt));
         });
-        body.querySelectorAll('[data-del-attempt]').forEach(b => {
-          b.onclick = async () => {
+        body.querySelectorAll('[data-del-attempt]').forEach(btn => {
+          btn.onclick = async () => {
             if (!confirm('Hapus riwayat percobaan ini?')) return;
-            await apiPost('parent_delete', { type: 'attempt', id: Number(b.dataset.delAttempt) }, true);
+            await apiPost('parent_delete', { type: 'attempt', id: Number(btn.dataset.delAttempt) }, true);
             renderParentDashboard();
           };
         });
-      }
+        document.getElementById('parent-results-more')?.addEventListener('click', async (event) => {
+          const btn = event.currentTarget;
+          btn.disabled = true;
+          btn.textContent = 'Memuat...';
+          try { await loadParentResults(false); }
+          catch (e) { btn.disabled = false; btn.textContent = 'Coba lagi'; alert(e.message); }
+        });
+      };
+      const loadParentResults = async (reset) => {
+        const request = ++parentResultRequest;
+        if (reset) {
+          parentResultRows = [];
+          body.innerHTML = '<div class="loading-screen"><div class="spinner"></div><p>Memuat hasil...</p></div>';
+        }
+        const beforeId = reset || !parentResultRows.length ? 0 : Number(parentResultRows[parentResultRows.length - 1].id);
+        const page = await apiGet('parent_attempts', {
+          child_id: state.parentChildFilter === 'ALL' ? 0 : Number(state.parentChildFilter),
+          q: state.parentSearch.trim(), before_id: beforeId,
+        }, true);
+        if (request !== parentResultRequest || !body.isConnected || state.parentTab !== 'attempts') return;
+        if (reset) parentResultTotal = Number(page.total) || 0;
+        parentResultRows = parentResultRows.concat(page.attempts || []);
+        parentResultMore = !!page.has_more;
+        drawParentResults();
+      };
+
+      const renderSearchableParentTab = () => {
+        const pq = (state.parentSearch || '').trim().toLowerCase();
+
+        if (state.parentTab === 'attempts') {
+          loadParentResults(true).catch(e => { body.textContent = e.message; });
+          return;
+        }
 
       if (state.parentTab === 'logs') {
         const evMeta = {
@@ -1707,6 +1942,9 @@
           parent_reset: '🔄 Reset Skor',
           parent_setting: '🔊 Ubah Suara',
           parent_change_pin: '🔑 Ganti PIN',
+          parent_change_reg_pin: '🔑 Ganti PIN Daftar',
+          public_register_child: '📝 Daftar Nama Umum',
+          public_register_fail: '🚫 Gagal PIN Daftar',
         };
         let filteredLogs = state.parentChildFilter === 'ALL'
           ? logs
@@ -1763,9 +2001,15 @@
       }
 
       if (state.parentTab === 'exams') {
+        const targetChild = state.parentChildFilter === 'ALL'
+          ? null
+          : children.find(c => String(c.id) === String(state.parentChildFilter));
         let filteredExams = state.parentChildFilter === 'ALL'
           ? exams
-          : exams.filter(e => String(e.child_id) === String(state.parentChildFilter));
+          : exams.filter(e =>
+              (targetChild && String(e.grade_id) === String(targetChild.grade_id)) ||
+              String(e.child_id) === String(state.parentChildFilter)
+            );
         if (pq) {
           filteredExams = filteredExams.filter(e =>
             `${e.child_name} ${e.grade_name} ${e.subject} ${e.title} ${e.category} ${e.exam_date}`.toLowerCase().includes(pq)
@@ -1871,6 +2115,7 @@
                       <div class="parent-child-name-row">
                         <span class="parent-child-name">${esc(c.name)}</span>
                         <span class="child-grade-pill" style="background:${esc(c.theme_color)};">${esc(c.grade_name || c.active_grade_label || 'Umum')}</span>
+                        ${(c.extra_grade_names || []).map(gn => `<span class="mode-badge" style="background:#EEF8FF;color:#1899D6;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:800;">+${esc(gn)}</span>`).join('')}
                         ${Number(c.is_tk) ? '<span class="mode-badge" style="background:#FFF3BF;color:#8F6B00;padding:2px 7px;border-radius:6px;font-size:11px;font-weight:800;">Mode TK</span>' : ''}
                       </div>
                       <div class="parent-child-fullname">${esc(c.full_name || c.name)}</div>
@@ -1934,7 +2179,13 @@
           pInput.addEventListener('input', () => {
             state.parentSearch = pInput.value;
             if (pClear) pClear.style.display = pInput.value ? 'inline-flex' : 'none';
-            renderSearchableParentTab();
+            if (state.parentTab === 'attempts') {
+              parentResultRequest++;
+              clearTimeout(parentSearchTimer);
+              parentSearchTimer = setTimeout(() => loadParentResults(true).catch(e => { body.textContent = e.message; }), 250);
+            } else {
+              renderSearchableParentTab();
+            }
           });
         }
         if (pClear) {
@@ -1942,7 +2193,12 @@
             state.parentSearch = '';
             if (pInput) { pInput.value = ''; pInput.focus(); }
             pClear.style.display = 'none';
-            renderSearchableParentTab();
+            if (state.parentTab === 'attempts') {
+              clearTimeout(parentSearchTimer);
+              loadParentResults(true).catch(e => { body.textContent = e.message; });
+            } else {
+              renderSearchableParentTab();
+            }
           });
         }
       }
@@ -2672,13 +2928,25 @@ Ketentuan:
             <button class="btn btn-blue" id="btn-add-grade">➕ Tambah Kelas</button>
           </div>
 
-          <div class="prestart-card">
+          <div class="prestart-card" style="margin-bottom:14px;">
             <h3 style="margin-top:0;">🔑 Ganti PIN Mode Orang Tua</h3>
             <div class="form-group">
               <label>PIN Baru (4–8 digit angka)</label>
               <input class="input" type="password" inputmode="numeric" id="new-pin" placeholder="Masukkan PIN baru">
             </div>
             <button class="btn btn-amber" id="btn-change-pin">Simpan PIN Baru</button>
+          </div>
+
+          <div class="prestart-card">
+            <h3 style="margin-top:0;">📝 Ganti PIN Halaman Daftar Nama Umum</h3>
+            <p style="font-size:13.5px;font-weight:700;color:var(--text-muted);margin:0 0 10px;">
+              Digunakan sebagai pengaman anti-bot saat tamu/orang tua mendaftarkan nama anak baru di <code>#/daftarnama</code> atau <code>/daftarnama</code> (default awal: <code>0102</code>).
+            </p>
+            <div class="form-group">
+              <label>PIN Daftar Nama Baru (4–8 digit angka)</label>
+              <input class="input" type="password" inputmode="numeric" id="new-reg-pin" placeholder="Masukkan PIN pendaftaran baru">
+            </div>
+            <button class="btn btn-blue" id="btn-change-reg-pin">Simpan PIN Daftar Nama</button>
           </div>
         `;
         document.getElementById('btn-parent-sound-toggle').onclick = async () => {
@@ -2705,6 +2973,13 @@ Ketentuan:
             await apiPost('parent_change_pin', { new_pin: document.getElementById('new-pin').value.trim() }, true);
             alert('PIN berhasil diperbarui!');
             document.getElementById('new-pin').value = '';
+          } catch (e) { alert(e.message); }
+        };
+        document.getElementById('btn-change-reg-pin').onclick = async () => {
+          try {
+            await apiPost('parent_change_register_pin', { new_pin: document.getElementById('new-reg-pin').value.trim() }, true);
+            alert('PIN halaman Daftar Nama berhasil diperbarui!');
+            document.getElementById('new-reg-pin').value = '';
           } catch (e) { alert(e.message); }
         };
       }
@@ -3112,22 +3387,44 @@ Ketentuan:
       return;
     }
     const isEdit = !!targetChild;
-    const emojis = ['🦁', '🦊', '🐰', '🐯', '🐼', '🐨', '🦄', '🚀', '🌟', '🎨', '⚽', '📚', '🦖', '🐬', '🐱', '🐶', '🐻', '🦉', '🐮', '🐸'];
-    const colors = [
-      { name: 'Hijau Dino', hex: '#58CC02' },
-      { name: 'Biru Ceria', hex: '#1CB0F6' },
-      { name: 'Kuning Bintang', hex: '#FFC800' },
-      { name: 'Oranye Senja', hex: '#FF9600' },
-      { name: 'Merah Berani', hex: '#FF4B4B' },
-      { name: 'Ungu Ajaib', hex: '#CE82FF' },
-      { name: 'Toska Samudra', hex: '#2B70C9' },
-      { name: 'Pink Manis', hex: '#FF66B2' },
-    ];
+    const emojis = CHILD_EMOJIS;
+    const colors = CHILD_COLORS;
 
     let selEmoji = targetChild ? (targetChild.avatar_emoji || '🦁') : '🦁';
     let selColor = targetChild ? (targetChild.theme_color || '#58CC02') : '#58CC02';
+    let selName = targetChild ? (targetChild.name || '') : '';
+    let selFullName = targetChild ? (targetChild.full_name || '') : '';
+    let selSchool = targetChild ? (targetChild.school || '') : '';
+    let selIsTk = targetChild ? !!Number(targetChild.is_tk) : false;
+    let selPrimaryGradeId = targetChild
+      ? Number(targetChild.grade_id || 0)
+      : Number((grades && grades[0] && grades[0].id) || 0);
+    let selExtraGradeIds = new Set(
+      (targetChild && Array.isArray(targetChild.extra_grade_ids) ? targetChild.extra_grade_ids : [])
+        .map(Number)
+        .filter(id => id > 0 && id !== selPrimaryGradeId)
+    );
+
+    const captureInputs = () => {
+      const n = document.getElementById('c-name');
+      const fn = document.getElementById('c-fullname');
+      const sc = document.getElementById('c-school');
+      const tk = document.getElementById('c-is-tk');
+      const gr = document.getElementById('c-grade-id');
+      if (n) selName = n.value;
+      if (fn) selFullName = fn.value;
+      if (sc) selSchool = sc.value;
+      if (tk) selIsTk = tk.checked;
+      if (gr) selPrimaryGradeId = Number(gr.value || 0);
+      selExtraGradeIds = new Set(
+        Array.from(document.querySelectorAll('.c-extra-grade-cb:checked'))
+          .map(cb => Number(cb.value))
+          .filter(id => id > 0 && id !== selPrimaryGradeId)
+      );
+    };
 
     const draw = () => {
+      const otherGrades = (grades || []).filter(g => Number(g.id) !== selPrimaryGradeId);
       modalRoot.innerHTML = `
         <div class="modal-backdrop" id="child-modal-backdrop">
           <div class="modal-box modal-md">
@@ -3137,8 +3434,8 @@ Ketentuan:
             </div>
             <div style="background:#F7F9FC;border-radius:14px;padding:12px;margin-bottom:14px;font-size:13px;color:var(--duo-gray-dark);line-height:1.4;">
               ${isEdit
-                ? 'Perbarui identitas anak, jenjang kelas, atau tema visual profil.'
-                : 'Tambah anak baru ke jenjang kelas yang sudah ada. Anak ini otomatis dapat mengakses seluruh latihan dan bank soal pada jenjang tersebut tanpa perlu buat soal baru.'
+                ? 'Perbarui identitas anak, kelas utama, serta kelas tambahan (misal soal sekolah lain) yang boleh diakses.'
+                : 'Tambah anak baru dan pilih kelas utama serta kelas tambahan (jika ingin mengerjakan soal dari sekolah/kelas lain).'
               }
             </div>
 
@@ -3146,27 +3443,49 @@ Ketentuan:
               <div class="child-modal-form-grid">
                 <div class="form-group">
                   <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Nama Panggilan <span style="color:var(--duo-red-dark);">*</span></label>
-                  <input class="input" id="c-name" required placeholder="Contoh: Royan / Rizal / Rara" value="${esc(targetChild ? targetChild.name : '')}" style="font-size:14px;padding:9px 12px;">
+                  <input class="input" id="c-name" required placeholder="Contoh: Royan / Rizal / Rara" value="${esc(selName)}" style="font-size:14px;padding:9px 12px;">
                 </div>
                 <div class="form-group">
-                  <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Pilih Jenjang / Kelas <span style="color:var(--duo-red-dark);">*</span></label>
+                  <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Kelas Utama <span style="color:var(--duo-red-dark);">*</span></label>
                   <select class="select" id="c-grade-id" required style="font-size:14px;padding:9px 12px;">
                     ${(grades || []).map(g => {
-                      const isSel = targetChild ? (Number(targetChild.grade_id) === Number(g.id)) : false;
-                      return `<option value="${g.id}" ${isSel ? 'selected' : ''}>🎯 ${esc(g.name)} (${esc(g.academic_year || 'TP 2026/2027')})</option>`;
+                      const isSel = selPrimaryGradeId === Number(g.id);
+                      const sch = g.owner_school ? ` — ${g.owner_school}` : '';
+                      return `<option value="${g.id}" ${isSel ? 'selected' : ''}>🎯 ${esc(g.name)}${esc(sch)}</option>`;
                     }).join('')}
                   </select>
                 </div>
               </div>
 
+              ${otherGrades.length ? `
+                <div class="form-group" style="margin-bottom:12px;">
+                  <label style="font-weight:800;font-size:12px;display:block;margin-bottom:6px;">Kelas Tambahan yang Bisa Diakses (Opsional)</label>
+                  <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:6px;background:#F8FAFC;border:1.5px solid #E2E8F0;border-radius:12px;padding:8px 10px;max-height:145px;overflow-y:auto;">
+                    ${otherGrades.map(g => {
+                      const checked = selExtraGradeIds.has(Number(g.id)) ? 'checked' : '';
+                      const sch = g.owner_school ? g.owner_school : (g.academic_year || 'TP 2026/2027');
+                      return `
+                        <label style="display:flex;align-items:flex-start;gap:7px;cursor:pointer;font-size:12.5px;font-weight:700;color:var(--duo-gray-dark);padding:4px 6px;border-radius:8px;background:#fff;border:1px solid #E2E8F0;">
+                          <input type="checkbox" class="c-extra-grade-cb" value="${g.id}" ${checked} style="margin-top:2px;width:16px;height:16px;accent-color:var(--duo-blue);">
+                          <span>
+                            <span style="display:block;font-weight:800;color:#0F172A;">${esc(g.name)}</span>
+                            <span style="display:block;font-size:11px;color:#64748B;">${esc(sch)} (${g.exam_count || 0} paket)</span>
+                          </span>
+                        </label>
+                      `;
+                    }).join('')}
+                  </div>
+                </div>
+              ` : ''}
+
               <div class="form-group" style="margin-bottom:10px;">
                 <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Nama Lengkap (Opsional)</label>
-                <input class="input" id="c-fullname" placeholder="Contoh: Muhammad Royan Al-Fatih" value="${esc(targetChild ? (targetChild.full_name || '') : '')}" style="font-size:14px;padding:9px 12px;">
+                <input class="input" id="c-fullname" placeholder="Contoh: Muhammad Royan Al-Fatih" value="${esc(selFullName)}" style="font-size:14px;padding:9px 12px;">
               </div>
 
               <div class="form-group" style="margin-bottom:12px;">
                 <label style="font-weight:800;font-size:12px;display:block;margin-bottom:4px;">Asal Sekolah (Opsional)</label>
-                <input class="input" id="c-school" placeholder="Contoh: SDN 1 Tuban / TK Pertiwi" value="${esc(targetChild ? (targetChild.school || '') : '')}" style="font-size:14px;padding:9px 12px;">
+                <input class="input" id="c-school" placeholder="Contoh: SDN 1 Tuban / TK Pertiwi" value="${esc(selSchool)}" style="font-size:14px;padding:9px 12px;">
               </div>
 
               <div class="form-group" style="margin-bottom:12px;">
@@ -3191,7 +3510,7 @@ Ketentuan:
 
               <div class="form-group" style="margin-bottom:16px;">
                 <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13px;font-weight:700;color:var(--duo-gray-dark);">
-                  <input type="checkbox" id="c-is-tk" ${targetChild && Number(targetChild.is_tk) ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--duo-green);">
+                  <input type="checkbox" id="c-is-tk" ${selIsTk ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--duo-green);">
                   <span>🎨 Aktifkan Mode TK / PAUD (Tampilan lebih ramah balita &amp; audio interaktif)</span>
                 </label>
               </div>
@@ -3214,8 +3533,17 @@ Ketentuan:
         if (e.target.id === 'child-modal-backdrop') close();
       };
 
+      const gradeSel = document.getElementById('c-grade-id');
+      if (gradeSel) {
+        gradeSel.onchange = () => {
+          captureInputs();
+          draw();
+        };
+      }
+
       document.querySelectorAll('.emoji-picker-btn').forEach(b => {
         b.onclick = () => {
+          captureInputs();
           selEmoji = b.getAttribute('data-emoji');
           draw();
         };
@@ -3223,6 +3551,7 @@ Ketentuan:
 
       document.querySelectorAll('.color-picker-btn').forEach(b => {
         b.onclick = () => {
+          captureInputs();
           selColor = b.getAttribute('data-color');
           draw();
         };
@@ -3230,11 +3559,13 @@ Ketentuan:
 
       document.getElementById('child-form').onsubmit = async (e) => {
         e.preventDefault();
-        const name = (document.getElementById('c-name')?.value || '').trim();
-        const gradeId = Number(document.getElementById('c-grade-id')?.value || 0);
-        const fullName = (document.getElementById('c-fullname')?.value || '').trim();
-        const school = (document.getElementById('c-school')?.value || '').trim();
-        const isTk = document.getElementById('c-is-tk')?.checked ? 1 : 0;
+        captureInputs();
+        const name = selName.trim();
+        const gradeId = selPrimaryGradeId;
+        const fullName = selFullName.trim();
+        const school = selSchool.trim();
+        const isTk = selIsTk ? 1 : 0;
+        const extraGradeIds = Array.from(selExtraGradeIds);
 
         if (!name) return alert('Nama panggilan anak wajib diisi!');
         if (!gradeId) return alert('Silakan pilih jenjang / kelas untuk anak!');
@@ -3250,6 +3581,7 @@ Ketentuan:
               name,
               full_name: fullName,
               grade_id: gradeId,
+              extra_grade_ids: extraGradeIds,
               avatar_emoji: selEmoji,
               theme_color: selColor,
               school,
@@ -3268,12 +3600,13 @@ Ketentuan:
               name,
               full_name: fullName,
               grade_id: gradeId,
+              extra_grade_ids: extraGradeIds,
               avatar_emoji: selEmoji,
               theme_color: selColor,
               school,
               is_tk: isTk,
             }, true);
-            alert(`🎉 Profil ${name} berhasil ditambahkan! Seluruh soal pada jenjang tersebut langsung siap dikerjakan.`);
+            alert(`🎉 Profil ${name} berhasil ditambahkan! Seluruh soal pada kelas pilihan langsung siap dikerjakan.`);
           }
           close();
           if (window.location.hash === '#/parent') {
@@ -3293,8 +3626,8 @@ Ketentuan:
     draw();
   }
 
-    async function openAttemptSnapshotModal(attemptId) {
-    if (!state.parentToken) {
+    async function openAttemptSnapshotModal(attemptId, childSlug = '') {
+    if (!childSlug && !state.parentToken) {
       openParentModal(() => openAttemptSnapshotModal(attemptId));
       return;
     }
@@ -3306,20 +3639,25 @@ Ketentuan:
       </div>
     `;
     try {
-      const { attempt, review } = await apiGet('parent_attempt_detail', { attempt_id: attemptId }, true);
+      const { attempt, review, has_saved_review } = childSlug
+        ? await apiGet('child_attempt_detail', { attempt_id: attemptId, slug: childSlug })
+        : await apiGet('parent_attempt_detail', { attempt_id: attemptId }, true);
       let wrongOnly = attempt.wrong_count > 0;
 
       const drawSnap = () => {
         const list = wrongOnly ? review.filter(r => !r.is_correct) : review;
-        const optText = (r, k) => {
+        const optContent = (r, k) => {
           const found = (r.options || []).find(o => o.key === k);
-          return found ? `${k}. ${found.text || '(Gambar)'}` : (k || 'Tidak dijawab');
+          if (!found) return esc(k || 'Tidak dijawab');
+          const answerText = found.text ? formatRichText(found.text) : '';
+          const answerVisual = found.visual ? `<span class="review-answer-visual">${renderVisual(found.visual)}</span>` : '';
+          return `<span class="review-answer-choice">${esc(k)}. ${answerText}${answerVisual || (!answerText ? 'Gambar tidak tersedia' : '')}</span>`;
         };
         modalRoot.innerHTML = `
           <div class="modal-backdrop" id="snap-backdrop">
             <div class="modal-box modal-wide">
               <div class="modal-header">
-                <h3>📋 Snapshot Hasil — ${esc(attempt.avatar_emoji)} ${esc(attempt.child_name)}</h3>
+                <h3>📋 Riwayat Jawaban — ${esc(attempt.avatar_emoji)} ${esc(attempt.child_name)}</h3>
                 <button class="icon-btn" id="close-snap">✕</button>
               </div>
               <div style="background:#F7F9FC;border-radius:14px;padding:12px 14px;margin-bottom:14px;">
@@ -3332,6 +3670,8 @@ Ketentuan:
                   <span>📅 ${esc(String(attempt.finished_at).slice(0, 16))}</span>
                 </div>
               </div>
+
+              ${has_saved_review === false ? `<p class="history-legacy-note">⚠️ Latihan lama ini dibuat sebelum salinan soalnya tersimpan. Jika paket pernah diedit, soal atau kunci yang tampil bisa berbeda dari saat dikerjakan.</p>` : ''}
 
               <div class="filter-tabs" style="margin-bottom:12px;">
                 <button class="filter-pill ${wrongOnly ? 'active' : ''}" id="snap-wrong">❌ Yang Salah Saja (${attempt.wrong_count})</button>
@@ -3347,9 +3687,9 @@ Ketentuan:
                   ${r.question_visual ? `<div class="question-visual-box" style="padding:8px;margin-bottom:8px;">${renderVisual(r.question_visual)}</div>` : ''}
                   <div class="review-ans-row">
                     <span style="color:${r.is_correct ? 'var(--duo-green-dark)' : 'var(--duo-red-dark)'}">
-                      Jawaban ${esc(attempt.child_name)}: ${formatRichText(optText(r, r.user_key))}
+                      Jawaban ${esc(attempt.child_name)}: ${optContent(r, r.user_key)}
                     </span>
-                    ${!r.is_correct ? `<span style="color:var(--duo-green-dark)">Kunci Benar: ${formatRichText(optText(r, r.correct_key))}</span>` : ''}
+                    ${!r.is_correct ? `<span style="color:var(--duo-green-dark)">Kunci Benar: ${optContent(r, r.correct_key)}</span>` : ''}
                   </div>
                   ${r.explanation ? `<div class="review-exp">💡 ${formatRichText(r.explanation)}</div>` : ''}
                 </div>
@@ -3384,12 +3724,302 @@ Ketentuan:
     `;
   }
 
+  // ---------- 6. PUBLIC REGISTER PAGE (#/daftarnama or /daftarnama) ----------
+  async function renderDaftarNama() {
+    appEl.innerHTML = `${renderTopbar(true)}<div class="container"><div class="loading-screen"><div class="spinner"></div><p>Memuat formulir pendaftaran...</p></div></div>`;
+    try {
+      const homeData = await apiGet('home');
+      const grades = homeData.grades || [];
+      state.soundAllowed = !!homeData.sound_enabled;
+
+      const isTkGradeName = (gName) => /\b(tk|paud|ra|kb)\b/i.test(String(gName || ''));
+      const defaultGrade = grades[0] || null;
+
+      const formState = {
+        name: '',
+        fullName: '',
+        school: '',
+        gradeId: defaultGrade ? Number(defaultGrade.id) : 0,
+        emoji: '🦁',
+        color: '#58CC02',
+        isTk: defaultGrade ? isTkGradeName(defaultGrade.name) : false,
+        tkManuallyChanged: false,
+        pin: '',
+        showPin: false,
+        errorMsg: '',
+        submitting: false,
+        createdChild: null,
+      };
+
+      const draw = () => {
+        if (formState.createdChild) {
+          const c = formState.createdChild;
+          appEl.innerHTML = `
+            ${renderTopbar(true)}
+            <main class="container">
+              <div class="register-shell">
+                <div class="register-success-card">
+                  <div class="register-success-avatar" style="background:${esc(formState.color)}22;border-color:${esc(formState.color)};">
+                    ${esc(formState.emoji)}
+                  </div>
+                  <h1 style="margin:0 0 6px;font-size:24px;font-weight:900;color:var(--duo-green-dark);">Pendaftaran Berhasil! 🎉</h1>
+                  <p style="margin:0 0 12px;font-size:15px;font-weight:700;color:var(--text-muted);">
+                    Profil <strong>${esc(c.name)}</strong> sudah masuk ke jenjang <strong>${esc(c.grade_name)}</strong>${Number(c.is_tk) ? ' (Mode TK aktif 🎨)' : ''}.
+                  </p>
+                  <div style="display:inline-flex;align-items:center;gap:8px;background:#F7F9FC;border:2px solid #E5E7EB;border-radius:14px;padding:10px 16px;font-size:14px;font-weight:800;">
+                    <span>${esc(formState.emoji)}</span>
+                    <span>${esc(c.name)}</span>
+                    <span class="child-grade-pill" style="background:${esc(formState.color)};">${esc(c.grade_name)}</span>
+                  </div>
+                  <div class="register-success-actions">
+                    <button type="button" class="btn btn-green" id="reg-go-child">🚀 Langsung Mulai Latihan</button>
+                    <button type="button" class="btn btn-blue" id="reg-go-home">🏠 Lihat Daftar di Beranda</button>
+                    <button type="button" class="btn btn-ghost" id="reg-add-another">➕ Daftar Nama Lain</button>
+                  </div>
+                </div>
+              </div>
+            </main>
+          `;
+          launchConfetti();
+          document.getElementById('reg-go-child').onclick = () => window.__cbt.pickChild(c.slug);
+          document.getElementById('reg-go-home').onclick = () => window.__cbt.go('#/');
+          document.getElementById('reg-add-another').onclick = () => {
+            formState.name = '';
+            formState.fullName = '';
+            formState.school = '';
+            formState.pin = '';
+            formState.errorMsg = '';
+            formState.createdChild = null;
+            formState.tkManuallyChanged = false;
+            const curGrade = grades.find(g => Number(g.id) === Number(formState.gradeId));
+            formState.isTk = curGrade ? isTkGradeName(curGrade.name) : false;
+            draw();
+          };
+          return;
+        }
+
+        const selGradeObj = grades.find(g => Number(g.id) === Number(formState.gradeId));
+        appEl.innerHTML = `
+          ${renderTopbar(true)}
+          <main class="container">
+            <div class="register-shell">
+              <div class="back-row">
+                <button class="btn btn-ghost btn-sm" onclick="window.__cbt.go('#/')">⬅️ Kembali ke Beranda</button>
+              </div>
+
+              <div class="register-card">
+                <div class="register-header">
+                  <div class="register-header-badge" style="background:${esc(formState.color)}22;border-color:${esc(formState.color)};">
+                    ${esc(formState.emoji)}
+                  </div>
+                  <div>
+                    <h1>Daftar Nama Anak</h1>
+                    <p>Buat profil baru sesuai jenjang kelas yang tersedia agar langsung bisa ikut latihan.</p>
+                  </div>
+                </div>
+
+                ${formState.errorMsg ? `<div class="register-error-banner" role="alert">⚠️ ${esc(formState.errorMsg)}</div>` : ''}
+
+                <form id="public-register-form" autocomplete="off">
+                  <div class="register-hp-trap" aria-hidden="true">
+                    <label for="reg-website">Website</label>
+                    <input type="text" id="reg-website" name="website" tabindex="-1" autocomplete="off" value="">
+                  </div>
+
+                  <div class="child-modal-form-grid">
+                    <div class="form-group">
+                      <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:4px;">Nama Panggilan <span style="color:var(--duo-red-dark);">*</span></label>
+                      <input class="input" id="reg-name" required maxlength="30" placeholder="Contoh: Azka / Hanin / Rere" value="${esc(formState.name)}">
+                    </div>
+                    <div class="form-group">
+                      <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:4px;">Pilih Jenjang / Kelas <span style="color:var(--duo-red-dark);">*</span></label>
+                      <select class="select" id="reg-grade-id" required>
+                        ${grades.length ? grades.map(g => `
+                          <option value="${g.id}" ${Number(formState.gradeId) === Number(g.id) ? 'selected' : ''}>
+                            🎯 ${esc(g.name)} (${g.exam_count || 0} Paket Soal)
+                          </option>
+                        `).join('') : '<option value="">Belum ada jenjang tersedia</option>'}
+                      </select>
+                    </div>
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:10px;">
+                    <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:4px;">Nama Lengkap (Opsional)</label>
+                    <input class="input" id="reg-fullname" maxlength="80" placeholder="Contoh: Azka Pratama" value="${esc(formState.fullName)}">
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:12px;">
+                    <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:4px;">Asal Sekolah / TK (Opsional)</label>
+                    <input class="input" id="reg-school" maxlength="80" placeholder="Contoh: TK Pertiwi / SDN 1 Tuban" value="${esc(formState.school)}">
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:12px;">
+                    <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:6px;">Pilih Karakter Avatar</label>
+                    <div class="emoji-picker-grid">
+                      ${CHILD_EMOJIS.map(em => `
+                        <button type="button" class="emoji-picker-btn ${em === formState.emoji ? 'active' : ''}" data-reg-emoji="${em}">
+                          ${em}
+                        </button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="form-group" style="margin-bottom:14px;">
+                    <label style="font-weight:800;font-size:12.5px;display:block;margin-bottom:6px;">Pilih Warna Profil</label>
+                    <div class="color-picker-grid">
+                      ${CHILD_COLORS.map(col => `
+                        <button type="button" class="color-picker-btn ${col.hex.toLowerCase() === formState.color.toLowerCase() ? 'active' : ''}" data-reg-color="${col.hex}" title="${col.name}" style="background-color:${col.hex};"></button>
+                      `).join('')}
+                    </div>
+                  </div>
+
+                  <div class="register-tk-box">
+                    <label style="display:flex;align-items:center;gap:8px;cursor:pointer;font-size:13.5px;font-weight:800;color:#78350F;">
+                      <input type="checkbox" id="reg-is-tk" ${formState.isTk ? 'checked' : ''} style="width:18px;height:18px;accent-color:var(--duo-green);flex-shrink:0;">
+                      <span>🎨 Aktifkan Mode TK / PAUD (Tulisan besar &amp; mode latihan interaktif${selGradeObj && isTkGradeName(selGradeObj.name) ? ' — otomatis aktif untuk jenjang TK' : ''})</span>
+                    </label>
+                  </div>
+
+                  <div class="register-pin-box">
+                    <div class="register-pin-title">🔐 Verifikasi PIN Pendaftaran (Anti-Bot)</div>
+                    <p class="register-pin-desc">Masukkan PIN pendaftaran dari admin/pengelola sebelum menekan tombol daftar.</p>
+                    <div class="pin-input-wrap">
+                      <input
+                        class="input"
+                        id="reg-pin"
+                        type="${formState.showPin ? 'text' : 'password'}"
+                        inputmode="numeric"
+                        maxlength="8"
+                        required
+                        placeholder="Masukkan PIN"
+                        value="${esc(formState.pin)}"
+                      >
+                      <button type="button" class="btn btn-ghost btn-sm" id="reg-toggle-pin" title="${formState.showPin ? 'Sembunyikan PIN' : 'Tampilkan PIN'}">
+                        ${formState.showPin ? '🙈' : '👁️'}
+                      </button>
+                    </div>
+                  </div>
+
+                  <button type="submit" class="btn btn-green btn-block" id="reg-submit-btn" ${formState.submitting || !grades.length ? 'disabled' : ''}>
+                    ${formState.submitting ? '⏳ Mendaftarkan...' : '✅ Selesai & Daftar Nama'}
+                  </button>
+                </form>
+              </div>
+            </div>
+          </main>
+        `;
+
+        const syncInputs = () => {
+          formState.name = document.getElementById('reg-name')?.value || '';
+          formState.fullName = document.getElementById('reg-fullname')?.value || '';
+          formState.school = document.getElementById('reg-school')?.value || '';
+          formState.gradeId = Number(document.getElementById('reg-grade-id')?.value || 0);
+          formState.isTk = !!document.getElementById('reg-is-tk')?.checked;
+          formState.pin = document.getElementById('reg-pin')?.value || '';
+        };
+
+        document.getElementById('reg-grade-id')?.addEventListener('change', (e) => {
+          syncInputs();
+          const chosen = grades.find(g => Number(g.id) === Number(e.target.value));
+          if (chosen && !formState.tkManuallyChanged) {
+            formState.isTk = isTkGradeName(chosen.name);
+            draw();
+          }
+        });
+
+        document.getElementById('reg-is-tk')?.addEventListener('change', (e) => {
+          formState.tkManuallyChanged = true;
+          formState.isTk = !!e.target.checked;
+        });
+
+        document.querySelectorAll('[data-reg-emoji]').forEach(btn => {
+          btn.onclick = () => {
+            syncInputs();
+            formState.emoji = btn.getAttribute('data-reg-emoji');
+            draw();
+          };
+        });
+
+        document.querySelectorAll('[data-reg-color]').forEach(btn => {
+          btn.onclick = () => {
+            syncInputs();
+            formState.color = btn.getAttribute('data-reg-color');
+            draw();
+          };
+        });
+
+        document.getElementById('reg-toggle-pin')?.addEventListener('click', () => {
+          syncInputs();
+          formState.showPin = !formState.showPin;
+          draw();
+        });
+
+        document.getElementById('public-register-form')?.addEventListener('submit', async (e) => {
+          e.preventDefault();
+          syncInputs();
+          formState.errorMsg = '';
+          const trimmedName = formState.name.trim();
+          const trimmedPin = formState.pin.trim();
+          if (trimmedName.length < 2) {
+            formState.errorMsg = 'Nama panggilan minimal 2 karakter.';
+            draw();
+            return;
+          }
+          if (!formState.gradeId) {
+            formState.errorMsg = 'Silakan pilih jenjang/kelas terlebih dahulu.';
+            draw();
+            return;
+          }
+          if (!trimmedPin) {
+            formState.errorMsg = 'PIN pendaftaran wajib diisi.';
+            draw();
+            return;
+          }
+
+          formState.submitting = true;
+          draw();
+          try {
+            const res = await apiPost('public_register_child', {
+              name: trimmedName,
+              full_name: formState.fullName.trim(),
+              school: formState.school.trim(),
+              grade_id: formState.gradeId,
+              avatar_emoji: formState.emoji,
+              theme_color: formState.color,
+              is_tk: formState.isTk ? 1 : 0,
+              pin: trimmedPin,
+              website: document.getElementById('reg-website')?.value || '',
+            });
+            playTone('finish');
+            formState.submitting = false;
+            formState.createdChild = res;
+            draw();
+          } catch (err) {
+            playTone('wrong');
+            formState.submitting = false;
+            formState.errorMsg = err.message;
+            draw();
+          }
+        });
+      };
+
+      draw();
+    } catch (e) {
+      renderError(e.message);
+    }
+  }
+
   // ---------- Router ----------
   function route() {
     stopTimer();
-    const h = window.location.hash || '#/';
+    const h = window.location.hash || '';
+    const path = window.location.pathname || '';
     let m;
+    if (h === '#/daftarnama' || ((!h || h === '#' || h === '#/') && /\/daftarnama\/?$/i.test(path))) {
+      return renderDaftarNama();
+    }
     if ((m = h.match(/^#\/child\/([^/]+)$/))) return renderChild(decodeURIComponent(m[1]));
+    if ((m = h.match(/^#\/history\/([^/]+)$/))) return renderChildHistory(decodeURIComponent(m[1]));
     if ((m = h.match(/^#\/grade\/(\d+)$/))) return renderGrade(Number(m[1]));
     if ((m = h.match(/^#\/exam\/(\d+)$/))) return renderExamIntro(Number(m[1]));
     if (h === '#/parent') return renderParentDashboard();
